@@ -5,6 +5,9 @@ import reactHooks from "eslint-plugin-react-hooks"
 import prettier from "eslint-config-prettier"
 
 export default [
+  {
+    ignores: ["node_modules", "dist", "build", ".venv", "venv", "coverage", "playwright-report", "test-results"]
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

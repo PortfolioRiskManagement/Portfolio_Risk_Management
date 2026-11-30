@@ -1,131 +1,97 @@
-import { useState } from "react"
+import Card from "../../../components/ui/Card"
+import type { PortfolioReport } from "../types"
 
-type Props = {
-	report: any
+const GROUP_COLORS = ["bg-blue-500", "bg-purple-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-cyan-500"]
+
+function factorTitle(kind: string, index: number) {
+  if (kind === "market" || kind === "single_asset") return "Shared market movement"
+  return `Pattern ${index + 1}`
 }
 
-export default function PCAClusteringCard({ report }: Props) {
-	const pca = report.pca_clustering
-	const [expandedCluster, setExpandedCluster] = useState<string | null>(null)
+function factorBody(factor: PortfolioReport["pca_clustering"]["factors"][number], index: number) {
+  const names = factor.top_assets.map((a) => a.ticker)
+  if (factor.kind === "single_asset") return "With one holding, all movement comes from that holding."
+  if (factor.kind === "market") return "The days when most of your holdings rise or fall together."
+  const up = factor.top_assets.filter((a) => a.loading > 0).map((a) => a.ticker)
+  const down = factor.top_assets.filter((a) => a.loading < 0).map((a) => a.ticker)
+  const verb = (list: string[]) => (list.length === 1 ? "moves" : "move")
+  if (up.length && down.length) return `Days when ${up.join(", ")} ${verb(up)} one way and ${down.join(", ")} the other.`
+  return `Movement mostly driven by ${names.join(", ")}${index > 0 ? ", separate from the rest" : ""}.`
+}
 
-	// Map factors to real market drivers
-	const factorNames = [
-		"Market Beta (Overall Market Movement)",
-		"Size Factor (Large vs Small Cap)",
-		"Volatility Factor (High vs Low Volatility)",
-	]
+export default function PCAClusteringCard({ report }: { report: PortfolioReport }) {
+  const ml = report.pca_clustering
+  const factors = ml.factors ?? []
+  const groups = Object.values(ml.clusters).filter((g) => g.length > 0)
+  const first = factors[0]?.explained_variance ?? 0
+  const assetCount = report.assets.length
 
-	const factorDescriptions = [
-		"How much your portfolio moves with the overall market. High = moves with S&P 500.",
-		"Whether you're heavy in large-cap (stable) or small-cap (growth) stocks.",
-		"How sensitive your portfolio is to market turbulence vs calm periods.",
-	]
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card title="What moves your portfolio">
+        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+          Principal component analysis finds the few hidden patterns behind your holdings' daily moves.
+          {assetCount > 1 && (
+            <>
+              {" "}The first explains <strong className="text-zinc-950 dark:text-white">{(first * 100).toFixed(0)}%</strong> of all movement
+              {first > 0.7 ? ", so one force drives almost everything." : first > 0.5 ? ", with room for other drivers." : ", so several independent forces are at work."}
+            </>
+          )}
+        </p>
+        <ul className="space-y-4">
+          {factors.map((factor, i) => (
+            <li key={factor.name}>
+              <div className="mb-1 flex items-baseline justify-between gap-3">
+                <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{factorTitle(factor.kind, i)}</span>
+                <span className="text-sm font-semibold tabular-nums text-indigo-600 dark:text-indigo-400">
+                  {(factor.explained_variance * 100).toFixed(1)}%
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/[0.06]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500"
+                  style={{ width: `${Math.max(2, factor.explained_variance * 100)}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">{factorBody(factor, i)}</p>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
-	return (
-		<div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 space-y-6">
-			<div>
-				<h3 className="text-sm font-semibold text-zinc-100 mb-2">🧠 AI Pattern Recognition</h3>
-				<p className="text-xs text-zinc-400">
-					Machine learning analysis of your portfolio's hidden risk factors and behavioral patterns.
-				</p>
-			</div>
-
-			{/* PCA Explanation */}
-			<div className="bg-blue-900/20 border border-blue-800 rounded-lg p-3">
-				<h4 className="text-xs font-semibold text-blue-200 mb-2">📊 What Drives Your Portfolio?</h4>
-				<p className="text-xs text-blue-300 mb-3">
-					These are the main "invisible hands" pushing your portfolio returns:
-				</p>
-				<div className="space-y-3">
-					{pca.explained_variance.map((variance: number, idx: number) => (
-						<div key={idx} className="bg-zinc-800/50 rounded p-3">
-							<div className="flex items-start justify-between mb-2">
-								<div className="flex-1">
-									<p className="text-xs font-semibold text-blue-300">
-										{factorNames[idx] || `Factor ${idx + 1}`}
-									</p>
-									<p className="text-xs text-zinc-400 mt-1">
-										{factorDescriptions[idx] || "Hidden market factor"}
-									</p>
-								</div>
-								<span className="text-xs font-bold text-blue-400 ml-2">
-									{(variance * 100).toFixed(1)}%
-								</span>
-							</div>
-							<div className="w-full bg-zinc-700 rounded h-2">
-								<div
-									className="h-2 rounded bg-blue-500"
-									style={{ width: `${variance * 100}%` }}
-								/>
-							</div>
-						</div>
-					))}
-				</div>
-				<div className="mt-3 p-2 bg-blue-950/50 rounded">
-					<p className="text-xs text-blue-300">
-						💡 <strong>What this means:</strong> The first factor explains {(pca.explained_variance[0] * 100).toFixed(1)}% of your portfolio's movement. 
-						{(pca.explained_variance[0] * 100) > 70 
-							? " Your portfolio is heavily driven by one market force—less diversified." 
-							: (pca.explained_variance[0] * 100) > 50
-							? " Your portfolio is moderately complex with multiple driving forces."
-							: " Your portfolio is well-balanced across multiple independent factors."}
-					</p>
-				</div>
-			</div>
-
-			{/* Clustering Explanation */}
-			<div className="bg-purple-900/20 border border-purple-800 rounded-lg p-3">
-				<h4 className="text-xs font-semibold text-purple-200 mb-2">🔗 Asset Groups (Clusters)</h4>
-				<p className="text-xs text-purple-300 mb-3">
-					Assets are grouped by behavior similarity. Assets in the same group move together—when one drops, others likely
-				</p>
-				<div className="space-y-2">
-					{Object.entries(pca.clusters).map(([clusterId, assets]: any) => (
-						<div key={clusterId} className="bg-zinc-800/50 rounded">
-							<button
-								onClick={() =>
-									setExpandedCluster(
-										expandedCluster === clusterId ? null : clusterId
-									)
-								}
-								className="w-full text-left p-2 hover:bg-zinc-700/50 transition flex justify-between items-center"
-							>
-								<p className="text-xs font-medium text-zinc-300">
-									Group {clusterId} ({assets.length} assets)
-								</p>
-								<span className="text-xs">
-									{expandedCluster === clusterId ? "▼" : "▶"}
-								</span>
-							</button>
-							{expandedCluster === clusterId && (
-								<div className="p-2 border-t border-zinc-700">
-									<div className="flex flex-wrap gap-1 mb-2">
-										{assets.map((asset: string) => (
-											<span
-												key={asset}
-												className="text-xs bg-purple-700 text-purple-200 px-2 py-1 rounded"
-											>
-												{asset}
-											</span>
-										))}
-									</div>
-									<p className="text-xs text-zinc-400">
-										These assets tend to move together. If one drops, others likely will too.
-									</p>
-								</div>
-							)}
-						</div>
-					))}
-				</div>
-			</div>
-
-			{/* Key Insight */}
-			<div className="bg-green-900/20 border border-green-800 rounded-lg p-3">
-				<p className="text-xs text-green-200">
-					💡 <strong>Insight:</strong> If all your assets are in one cluster, you lack true diversification. Aim for assets
-					spread across multiple clusters.
-				</p>
-			</div>
-		</div>
-	)
+      <Card title="Behaviour groups">
+        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+          Holdings whose returns are strongly correlated (0.6 or more on average) are grouped together. Each group acts
+          roughly like one bet.
+        </p>
+        <ul className="space-y-3">
+          {groups.map((group, i) => (
+            <li key={group.join("|")} className="rounded-xl border border-zinc-200/80 p-3 dark:border-white/[0.07]">
+              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
+                <span className={`h-2 w-2 rounded-full ${GROUP_COLORS[i % GROUP_COLORS.length]}`} />
+                Group {i + 1} · {group.length} {group.length === 1 ? "holding" : "holdings"}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {group.map((ticker) => (
+                  <span
+                    key={ticker}
+                    className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-800 dark:bg-white/[0.06] dark:text-zinc-200"
+                  >
+                    {ticker} <span className="font-normal text-zinc-500">{((report.weights[ticker] ?? 0) * 100).toFixed(0)}%</span>
+                  </span>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
+          {assetCount < 2
+            ? "Add more holdings to see how they group."
+            : groups.length === 1
+              ? "Everything is in one group: your holdings tend to rise and fall together."
+              : `${groups.length} separate groups: spreading money across groups is what actually lowers risk.`}
+        </p>
+      </Card>
+    </div>
+  )
 }

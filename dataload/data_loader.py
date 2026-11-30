@@ -9,25 +9,12 @@ class PortfolioLoader:
     """Load and create portfolio data"""
     
     @staticmethod
-    def create_mock_portfolio():
-        """Create sample portfolio for testing"""
-        tickers = ['AAPL', 'MSFT', 'TSLA', 'VTI', 'BND', 'GLD', 'XOM']
-        weights = [0.15, 0.15, 0.10, 0.25, 0.20, 0.10, 0.05]
-        sectors = [PortfolioLoader.get_sector(t) for t in tickers]
-        
-        return pd.DataFrame({
-            'Ticker': tickers,
-            'Weight': weights,
-            'Sector': sectors
-        })
-    
-    @staticmethod
     def get_sector(ticker):
         """Fetch sector from Yahoo Finance"""
         try:
             info = yf.Ticker(ticker).info
             return info.get('sector', 'Unknown')
-        except:
+        except Exception:
             return 'Unknown'
     
     @staticmethod

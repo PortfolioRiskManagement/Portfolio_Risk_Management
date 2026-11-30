@@ -1,4 +1,4 @@
-"""Purpose: Run backend and frontend automated tests and save readable output artifacts for demos/review."""
+"""Purpose: Run backend, web and mobile automated tests and save readable output artifacts for demos/review."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUTPUT_DIR = ROOT / "tests" / "output"
 BACKEND_LOG = OUTPUT_DIR / "backend-test-output.txt"
 FRONTEND_LOG = OUTPUT_DIR / "frontend-test-output.txt"
+MOBILE_LOG = OUTPUT_DIR / "mobile-test-output.txt"
 SUMMARY_MD = OUTPUT_DIR / "summary.md"
 
 
@@ -35,6 +36,7 @@ def main() -> int:
 
     backend_exit = _run_and_capture([sys.executable, "-m", "pytest", "tests/backend", "-v"], ROOT, BACKEND_LOG)
     frontend_exit = _run_and_capture([NPM, "run", "test:ci"], ROOT / "finai-dashboard", FRONTEND_LOG)
+    mobile_exit = _run_and_capture([NPM, "test"], ROOT / "finai-mobile", MOBILE_LOG)
 
     timestamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     summary_lines = [
@@ -43,14 +45,16 @@ def main() -> int:
         f"- Run timestamp: {timestamp}",
         f"- Backend exit code: {backend_exit} ({'PASS' if backend_exit == 0 else 'FAIL'})",
         f"- Frontend exit code: {frontend_exit} ({'PASS' if frontend_exit == 0 else 'FAIL'})",
+        f"- Mobile exit code: {mobile_exit} ({'PASS' if mobile_exit == 0 else 'FAIL'})",
         f"- Backend log: {BACKEND_LOG.relative_to(ROOT).as_posix()}",
         f"- Frontend log: {FRONTEND_LOG.relative_to(ROOT).as_posix()}",
+        f"- Mobile log: {MOBILE_LOG.relative_to(ROOT).as_posix()}",
     ]
     SUMMARY_MD.write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
 
     print(f"Summary written to: {SUMMARY_MD.relative_to(ROOT).as_posix()}")
 
-    if backend_exit != 0 or frontend_exit != 0:
+    if backend_exit != 0 or frontend_exit != 0 or mobile_exit != 0:
         return 1
     return 0
 

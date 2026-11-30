@@ -7,6 +7,15 @@ import { useHoldings } from "../hooks/useHoldings"
 import AssetCard from "../components/AssetCard"
 import { useLivePrices } from "../hooks/useLivePrice"
 
+const TYPE_OPTION_LABELS: Record<string, string> = {
+  stock: "Stock",
+  etf: "ETF",
+  crypto: "Crypto",
+  bond: "Bond",
+  commodity: "Commodity",
+  cash: "Cash",
+}
+
 export default function PortfolioPage() {
   const navigate = useNavigate()
   const { holdings, ready } = useHoldings()
@@ -33,6 +42,9 @@ export default function PortfolioPage() {
     () => [...new Set(holdings.map(h => h.platform).filter((p): p is string => Boolean(p)))].sort(),
     [holdings]
   )
+
+  // Types the user actually holds (bonds, commodities and cash included), like the platform list
+  const typeOptions = [...new Set(holdings.map(h => getTypeFor(h).toLowerCase()))].sort()
 
   const visible = holdings
     .filter(h => h.symbol.toLowerCase().includes(query.toLowerCase()) || h.name.toLowerCase().includes(query.toLowerCase()))
@@ -87,12 +99,12 @@ export default function PortfolioPage() {
           </div>
         </div>
 
-        <div className="flex gap-3 mb-6 items-center">
+        <div className="mb-6 flex flex-wrap items-center gap-3">
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search assets, symbol or name"
-            className="flex-1 rounded-2xl border border-zinc-200 bg-white p-3 text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-800/50 dark:bg-zinc-900/60 dark:text-zinc-100 dark:placeholder-zinc-500"
+            className="basis-full rounded-2xl border border-zinc-200 bg-white p-3 text-zinc-900 placeholder-zinc-400 sm:basis-auto sm:flex-1 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-800/50 dark:bg-zinc-900/60 dark:text-zinc-100 dark:placeholder-zinc-500"
           />
           <select className="rounded-2xl border border-zinc-200 bg-white p-3 text-zinc-900 dark:border-zinc-800/50 dark:bg-zinc-900/60 dark:text-zinc-100" value={platformFilter} onChange={e => setPlatformFilter(e.target.value)}>
             <option>All Platforms</option>
@@ -100,9 +112,7 @@ export default function PortfolioPage() {
           </select>
           <select className="rounded-2xl border border-zinc-200 bg-white p-3 text-zinc-900 dark:border-zinc-800/50 dark:bg-zinc-900/60 dark:text-zinc-100" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
             <option>All Types</option>
-            <option>Stock</option>
-            <option>Crypto</option>
-            <option>ETF</option>
+            {typeOptions.map(t => <option key={t} value={t}>{TYPE_OPTION_LABELS[t] ?? t}</option>)}
           </select>
           <select className="rounded-2xl border border-zinc-200 bg-white p-3 text-zinc-900 dark:border-zinc-800/50 dark:bg-zinc-900/60 dark:text-zinc-100" value={riskFilter} onChange={e => setRiskFilter(e.target.value)}>
             <option>All Risk Levels</option>

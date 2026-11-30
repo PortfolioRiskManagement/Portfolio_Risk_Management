@@ -23,10 +23,20 @@ function inferType(symbol: string, rawType?: string) {
   return "stock"
 }
 
-const TYPE_STYLES: Record<string, { label: string; bar: string }> = {
+// Same labels and colours as the mobile app (finai-mobile/src/lib/metrics.ts TYPE_META)
+export const TYPE_STYLES: Record<string, { label: string; bar: string }> = {
   stock: { label: "Stocks", bar: "bg-blue-500" },
   etf: { label: "ETFs", bar: "bg-indigo-500" },
   crypto: { label: "Crypto", bar: "bg-purple-500" },
+  cash: { label: "Cash", bar: "bg-emerald-500" },
+  bond: { label: "Bonds", bar: "bg-amber-500" },
+  commodity: { label: "Commodities", bar: "bg-yellow-500" },
+  other: { label: "Other", bar: "bg-zinc-500" },
+}
+
+/** Distinct platforms the holdings sit on, e.g. Wealthsimple, Questrade and Coinbase count as 3. */
+export function countPlatforms(holdings: { platform?: string }[]) {
+  return new Set(holdings.map((h) => h.platform?.trim().toLowerCase()).filter(Boolean)).size
 }
 
 function riskLabel(score: number) {
@@ -140,9 +150,8 @@ export default function DashboardPage() {
     const totalValue = holdings.reduce((sum, h) => sum + priceOf(h) * h.quantity, 0)
     const gain = totalValue - investedValue
     const gainPct = investedValue > 0 ? (gain / investedValue) * 100 : 0
-    const platforms = snapTradePortfolio?.accountCount
-      ? Math.max(connectedCount, 1)
-      : connectedCount
+    // Count where the holdings actually are, so manually entered holdings count too
+    const platforms = Math.max(countPlatforms(holdings), snapTradePortfolio?.accountCount ? 1 : 0, connectedCount)
 
     const weights = holdings
       .map((h) => priceOf(h) * h.quantity)

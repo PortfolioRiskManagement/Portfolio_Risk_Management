@@ -71,8 +71,45 @@ jobs:
           mkdir -p ../tests/output
           npm run test:ci | tee ../tests/output/frontend-test-output.txt
 
+      - name: Frontend coverage
+        working-directory: finai-dashboard
+        run: npx vitest run --coverage --reporter=dot
+
       - name: Upload frontend test output
         uses: actions/upload-artifact@v4
         with:
           name: frontend-test-output
           path: tests/output/frontend-test-output.txt
+
+  mobile:
+    name: Mobile App Checks (Expo)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: finai-mobile/package-lock.json
+
+      - name: Install dependencies
+        working-directory: finai-mobile
+        # npm install, not npm ci: a lockfile made on macOS omits Linux-only optional packages
+        # (@emnapi/* for the ESLint resolver), which makes npm ci fail on the Linux runner.
+        run: npm install --no-audit --no-fund
+
+      - name: Lint
+        working-directory: finai-mobile
+        run: npx eslint .
+
+      - name: Type check
+        working-directory: finai-mobile
+        run: npx tsc --noEmit
+
+      - name: Run mobile tests
+        working-directory: finai-mobile
+        run: npm test

@@ -30,7 +30,8 @@ export default function AssetCard({ holding, currentPrice }: Props) {
       role="button"
       tabIndex={0}
     >
-      <div className="flex items-center gap-4">
+      {/* Stacks on phones so the numbers never push past the screen edge */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-200 to-zinc-100 text-sm font-bold text-zinc-700 ring-1 ring-zinc-200 dark:from-zinc-700 dark:to-zinc-600 dark:text-white dark:ring-zinc-700">{holding.symbol}</div>
           <div className="min-w-0">
@@ -43,18 +44,18 @@ export default function AssetCard({ holding, currentPrice }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center gap-6">
-          <div className="flex flex-col items-center text-center min-w-[80px]">
+        <div className="flex w-full items-start justify-between gap-3 sm:w-auto sm:items-center sm:gap-6">
+          <div className="flex flex-col items-center text-center sm:min-w-[80px]">
             <div className="text-xs text-zinc-500 dark:text-zinc-400">Qty</div>
             <div className="font-medium text-zinc-900 dark:text-zinc-100">{holding.quantity}</div>
           </div>
 
-          <div className="flex flex-col items-center text-center min-w-[120px]">
+          <div className="flex flex-col items-center text-center sm:min-w-[120px]">
             <div className="text-xs text-zinc-500 dark:text-zinc-400">Entry</div>
             <div className="font-medium text-zinc-900 dark:text-zinc-100">{formatCurrency(holding.entry)}</div>
           </div>
 
-          <div className="flex flex-col items-end min-w-[160px]">
+          <div className="flex flex-col items-end sm:min-w-[160px]">
             <div className="text-xs text-zinc-500 dark:text-zinc-400">Current</div>
             {loaded ? (
               <>

@@ -5,81 +5,185 @@
 
  RUN  v3.2.4 /Users/henrysaber/Downloads/Capstone/Portfolio_Risk_Management/finai-dashboard
 
- ✓ src/services/apiClient.test.ts > apiClient.get > returns the parsed body and status 2ms
- ✓ src/services/apiClient.test.ts > apiClient.get > calls the local backend with credentials and a JSON header 1ms
- ✓ src/services/apiClient.test.ts > apiClient.get > throws with the status code and text when the response is not ok 1ms
- ✓ src/services/apiClient.test.ts > apiClient.get > passes through a 404 as an error 0ms
- ✓ src/services/apiClient.test.ts > apiClient.post > sends the body as JSON 0ms
- ✓ src/services/apiClient.test.ts > apiClient.post > returns the parsed body and status 0ms
- ✓ src/services/apiClient.test.ts > apiClient.post > throws when the server rejects the request 0ms
- ✓ src/utils/formatCurrency.test.ts > formatCurrency > formats CAD currency without decimals 12ms
- ✓ src/utils/formatCurrency.test.ts > formatCurrency > formats CAD currency with two decimals 0ms
- ✓ src/utils/formatCurrency.test.ts > formatPercent > adds + for positive values 0ms
- ✓ src/utils/formatCurrency.test.ts > formatPercent > does not add + for negative values 0ms
- ✓ src/utils/formatCurrency.test.ts > formatCompactNumber > formats values to K/M suffixes 0ms
- ✓ src/utils/formatCurrency.test.ts > formatCompactNumber > formats small values as whole numbers 0ms
- ✓ src/utils/formatCurrency.test.ts > formatting edge cases > formats zero and negative currency 0ms
- ✓ src/utils/formatCurrency.test.ts > formatting edge cases > rounds whole-dollar currency to the nearest dollar 0ms
- ✓ src/utils/formatCurrency.test.ts > formatting edge cases > treats zero as a non-negative percent 0ms
- ✓ src/utils/formatCurrency.test.ts > formatting edge cases > uses the requested number of decimals for percents 0ms
- ✓ src/utils/formatCurrency.test.ts > formatting edge cases > switches compact formatting exactly at the thresholds 0ms
- ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels price_above as Price Above 1ms
- ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels price_below as Price Below 0ms
- ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels day_change_up as Daily Gain >= X% 0ms
- ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels day_change_down as Daily Drop >= X% 0ms
- ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels near_52w_high as Near 52-Week High 0ms
- ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels near_52w_low as Near 52-Week Low 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > INSTITUTIONS > has unique ids and a card list per institution 1ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > INSTITUTIONS > only contains cards that point back to their institution 1ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > INSTITUTIONS > gives every card a unique id 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > returns every card with a numeric score, best first 1ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > does not mutate the input cards 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > favours no-fee cards for someone who wants no fee 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > scores differently for different profiles 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > getTopPicks > returns three picks by default 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > getTopPicks > respects a custom count 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > getCardsByInstitution > returns the unscored list when there is no profile 0ms
- ✓ src/features/creditcard/services/creditCardService.test.ts > getCardsByInstitution > keeps all institutions and scores their cards when a profile is given 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > calculateScenario > returns the backend result when the call succeeds 2ms
- ✓ src/features/scenario/services/scenarioService.test.ts > calculateScenario > falls back to built-in estimates when the backend says it failed 1ms
- ✓ src/features/scenario/services/scenarioService.test.ts > calculateScenario > falls back to built-in estimates when the backend is unreachable 1ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > 2008-financial-crisis moves a stock by -57% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > covid-2020-crash moves a stock by -34% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > covid-recovery-2020 moves a stock by 120% 1ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > crypto-winter-2022 moves a stock by -18% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > post-2008-recovery moves a stock by 400% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > dot-com-bubble moves a stock by -49% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > black-monday-1987 moves a stock by -22.6% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > 2022-bear-market moves a stock by -25% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > applies a default 20% loss to an unknown scenario 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > treats each asset class separately 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > computes each asset's contribution to the total 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > derives recovery days and volatility from the total return 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > builds a 181-point timeline that starts near the starting value 1ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > ends the timeline near the final value 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > reports a drawdown that is not positive for a crash 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > keeps a 0% multiplier flat for dot-com-bubble crypto instead of falling back to -20% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > keeps a 0% multiplier flat for black-monday-1987 crypto instead of falling back to -20% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > keeps a 0% multiplier flat for made-up bond instead of falling back to -20% 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > fallback estimates > still applies the default 20% loss to an unrecognised asset class 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns nothing for a blank query without calling the backend 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns the backend results 2ms
- ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > trims and URL-encodes the query 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns nothing when the backend reports failure 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns nothing when the request throws 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > returns an empty list when there is no portfolio 1ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > flattens positions across accounts 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > accepts the alternative field names ticker, shares and value 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > skips accounts that have no positions 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies BTC as crypto 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies ETH as crypto 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies bitcoin as crypto 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies SPY as etf 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies vti as etf 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies TLT as bond 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies GLD as commodity 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies AAPL as stock 0ms
- ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies UNKNOWN as stock 0ms
+ ✓ src/features/connections/hooks/useConnections.test.ts > useConnections > lists the four supported providers, all disconnected 9ms
+ ✓ src/features/connections/hooks/useConnections.test.ts > useConnections > only Wealthsimple can be connected today 2ms
+ ✓ src/features/connections/hooks/useConnections.test.ts > useConnections > connects and disconnects Wealthsimple 3ms
+ ✓ src/features/connections/hooks/useConnections.test.ts > useConnections > remembers connections between visits 3ms
+ ✓ src/features/connections/hooks/useConnections.test.ts > useConnections > drops providers that are no longer supported and adds missing ones 1ms
+ ✓ src/features/connections/hooks/useConnections.test.ts > useConnections > recovers from corrupt saved data 2ms
+ ✓ src/features/connections/hooks/useConnections.test.ts > useConnections > says unknown providers are not connected 1ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > settings > starts from sensible defaults 1ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > settings > saves changes and fills in anything missing 1ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > settings > survives corrupt saved settings 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > creates one alert per big move and saves it 1ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > does not repeat an alert the user already has 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > adds high-impact news about a holding 1ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > skips news when the user turned news alerts off 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > still checks prices when the news service fails 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > ignores holdings whose quote is unavailable 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > keeps at most 100 alerts, newest first 1ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > checkForAlerts > lets the rest of the app know alerts changed 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > desktop notifications > shows a notification for each new alert when allowed 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > desktop notifications > stays quiet without permission or when turned off 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > desktop notifications > never notifies twice for an alert the user already cleared 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > read state > marks one alert as read 0ms
+ ✓ src/features/alerts/services/holdingAlertsMonitor.test.ts > read state > marks every alert as read, and clears them 0ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > fetchQuoteDetails > returns the price and daily change 40ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > fetchQuoteDetails > URL-encodes symbols like BRK.B and BTC-USD 12ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > fetchQuoteDetails > treats a missing daily change as unknown 5ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > fetchQuoteDetails > returns null when there is no price or the request fails 19ms
+Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > fetchSnapTradePortfolio > calls the back end's portfolio route 45ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > fetchSnapTradePortfolio > returns the portfolio and caches it 18ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > fetchSnapTradePortfolio > shares one request between callers that ask at the same time 12ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > fetchSnapTradePortfolio > returns null for an error status and tries again next time 9ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > fetchSnapTradePortfolio > returns null for success: false and tries again next time 3ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > fetchSnapTradePortfolio > returns null for a network failure and tries again next time 4ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > fetchSnapTradePortfolio > fetches again after the cache is invalidated 3ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > loadHoldings > returns nothing when no holdings are saved 30ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > loadHoldings > survives corrupt or unexpected saved data 6ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > loadHoldings > drops entries that are not real positions 21ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > loadHoldings > removes untouched sample rows from older versions but keeps edited ones 4ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > loadHoldings > combines duplicate symbols using a weighted average cost 2ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > loadHoldings > puts holdings without an account in the personal account 8ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > editing holdings > adds a new holding at the top with an upper-case symbol and saves it 3ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > editing holdings > merges a repeat purchase into the existing position 3ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > editing holdings > fills in details the existing position was missing 3ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > editing holdings > updates and removes holdings by id 4ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > editing holdings > never saves brokerage holdings, which are re-fetched every visit 3ms
+ ✓ src/hooks/theme.test.tsx > useThemeMode > uses the saved choice first 11ms
+ ✓ src/hooks/theme.test.tsx > useThemeMode > follows the system setting when nothing is saved 2ms
+ ✓ src/hooks/theme.test.tsx > useThemeMode > defaults to light 2ms
+ ✓ src/hooks/theme.test.tsx > useThemeMode > applies dark mode to the page and remembers it 3ms
+ ✓ src/hooks/theme.test.tsx > useThemeMode > keeps every open component on the same theme 3ms
+ ✓ src/hooks/theme.test.tsx > useThemeMode > follows a change made in another tab 2ms
+ ✓ src/hooks/theme.test.tsx > ThemeProvider > shares the theme with its children 40ms
+ ✓ src/hooks/theme.test.tsx > ThemeProvider > explains the mistake when used outside the provider 3ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > starts empty instead of assuming anything about the user 77ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > ignores unreadable saved data: {oops 6ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > ignores unreadable saved data: [1,2] 8ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > ignores unreadable saved data: null 4ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useLiveQuotes > loads each symbol once, in upper case, even if listed twice 64ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useLiveQuotes > reuses fresh quotes across pages instead of refetching 61ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > useSnapTradePortfolio > loads the portfolio 65ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > useHoldings > shows saved holdings and becomes ready once the brokerage check finishes 62ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > ignores unreadable saved data: 42 24ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > drops a sample profile from older versions that was never edited 3ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > keeps a profile the user actually edited 4ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > loadProfile > drops old sample contribution numbers but keeps real ones 12ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > usePortfolio > reports no holdings for a new user 66ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > usePortfolio > values holdings at the live price, falling back to cost until it loads 10ms
+ ✓ src/features/portfolio/hooks/usePortfolio.test.ts > usePortfolio > saves profile changes 44ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > useSnapTradePortfolio > explains when brokerage data is unavailable 58ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > useSnapTradePortfolio > starts from the cache without loading again 5ms
+ ✓ src/features/portfolio/hooks/useSnapTradePortfolio.test.ts > useSnapTradePortfolio > refresh pulls fresh numbers 61ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > useHoldings > switches to the connected brokerage's holdings when there are any 57ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > useHoldings > keeps manual holdings when the brokerage has nothing 65ms
+ ✓ src/features/alerts/services/alertsService.test.ts > without a Finnhub key > shows a setup message plus one tracking card per holding, up to four 28ms
+ ✓ src/features/alerts/services/alertsService.test.ts > without a Finnhub key > portfolio-only view leaves out the general market card 3ms
+ ✓ src/features/alerts/services/alertsService.test.ts > without a Finnhub key > holding news is simply empty 3ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > tags a headline with the holdings it mentions by name, not just by ticker 2ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > matches whole words only, so META does not match 'metal' 2ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > matches the distinctive part of the company name the user entered 2ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > uses Finnhub's related tickers, but only ones the user holds 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > rates 'Earnings beat estimates' as high impact 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > rates 'Regulator opens investigation' as high impact 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > rates 'Fed signals a rate cut' as high impact 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > rates 'Analyst sets new outlook' as medium impact 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > rates 'Company opens a new office' as low impact 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > rates a headline touching two holdings as high impact 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > files 'inflation data surprises' under economy 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > files 'Semiconductor stocks rally' under sector 2ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > files 'Stocks drift sideways' under market 9ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > turns big daily price moves into alerts 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > sorts by impact first, then newest first 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > skips crypto for news and quotes, which Finnhub does not cover 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > keeps working when Finnhub is rate-limited 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > removes duplicate stories 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > fills in a missing summary 2ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioAlerts > sends the API key and a one-week window for company news 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchPortfolioOnlyAlerts > only keeps stories about the user's holdings 2ms
+ ✓ src/features/alerts/services/alertsService.test.ts > fetchHoldingNews > returns only recent, high-impact stories about a holding 2ms
+ ✓ src/features/alerts/services/alertsService.test.ts > isCryptoTicker > btc -> true 3ms
+ ✓ src/features/alerts/services/alertsService.test.ts > isCryptoTicker > SOL -> true 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > isCryptoTicker > PEPE-USD -> true 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > isCryptoTicker > AAPL -> false 1ms
+ ✓ src/features/alerts/services/alertsService.test.ts > isCryptoTicker > USDC.TO -> false 1ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > log in > keeps the button disabled until email and password are filled in 101ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > log in > logs in with a trimmed email and goes to the dashboard 30ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > log in > returns to the page the user originally asked for 19ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > log in > shows a friendly message for a wrong password 16ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > log in > skips the form when the user is already signed in 3ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > sign up > rejects passwords shorter than 8 characters without contacting the server 20ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateTfsaRoom > gives $109,000 to someone eligible since 2009 in 2026 12ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateTfsaRoom > starts room the year you turn 18 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateTfsaRoom > adds past withdrawals back as room 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateTfsaRoom > gives no room under 18 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateFhsaRoom > gives $8,000 in the year it's opened 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateFhsaRoom > carries forward unused room, capped at $8,000 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateFhsaRoom > never exceeds the $40,000 lifetime limit 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateFhsaRoom > has no room until an account is opened 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateRrspRoom > estimates 18% of income 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateRrspRoom > caps at the year's dollar limit 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > calculateRrspRoom > prefers the Notice of Assessment figure when given 0ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > buildAccounts > over-contribution shows as negative room and an over-limit status 14ms
+ ✓ src/features/portfolio/services/contributionRules.test.ts > buildAccounts balances > sums the holdings in each account and uses their cost until contributions are entered 0ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > normalises the symbol and starts enabled 34ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > stores the threshold as a number 3ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > saves rules so they can be read back 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > lists the newest rule first 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > gives every rule a unique id 3ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > can disable and re-enable a rule 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > deletes a rule and leaves the others 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > returns an empty list when nothing is stored 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > market snapshots without an API key > uses the real quote from the backend 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > market snapshots without an API key > returns null instead of inventing a price for an unknown symbol 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > market snapshots without an API key > returns null when the backend is offline 3ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > price_above fires at or over the threshold only 11ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > price_below fires at or under the threshold only 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > day_change_up fires when the gain reaches the threshold 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > day_change_down fires when the drop reaches the threshold 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > day_change_down never fires for a stock that is up 3ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > near_52w_high fires when the price is close enough to its high 4ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > near_52w_low fires when the price is close enough to its low 4ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > never fires for an invalid threshold of 0 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > never fires for an invalid threshold of -5 1ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > never fires a rule for a symbol without a real price 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > skips disabled rules 3ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > stores the triggered alert as unread with a readable message 5ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > records when a rule last fired 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > does not fire the same rule again while an unread alert exists 4ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > useHoldings > asks the brokerage only once for the whole app 64ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > useHoldings > shows an edit on one page on every other page 6ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > useHoldings > picks up changes made in another browser tab 8ms
+ ✓ src/features/portfolio/hooks/useHoldings.test.ts > useHoldings > ignores storage changes to other keys 9ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > respects the 30 minute cooldown after a rule fires 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > fetches each symbol only once when several rules share it 5ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > marks an alert as read 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > clears all triggered alerts 2ms
+ ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > removes a rule's triggered alerts when the rule is deleted 1ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useLiveQuotes > refreshes every minute 108ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useLiveQuotes > keeps the last good price when a refresh fails 92ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > sign up > asks the user to confirm their email when the server requires it 22ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > sign up > goes straight to the dashboard when no confirmation is needed 21ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > sign up > explains that the email is already registered 17ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > sign up > switches between sign up and log in 23ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > forgot password > sends a reset link and confirms without revealing whether the account exists 30ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > Invalid login credentials 0ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > Email not confirmed 0ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > User already registered 0ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > Email rate limit exceeded 0ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > Unable to validate email address: invalid format 0ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > Failed to fetch 0ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > Something odd 0ms
+ ✓ src/features/auth/pages/AuthPage.test.tsx > friendlyAuthError > handles non-Error values and empty messages 0ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useLiveQuotes > is null until the price loads, and for an empty symbol 17ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useLiveQuotes > useLiveQuotes includes the daily change 60ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > fetchHistory > requests the right symbol and window 6ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > fetchHistory > caches results for five minutes per symbol and window 2ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > fetchHistory > returns null for empty history or a failed request 5ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > getPortfolioSummary > adds up balances and gains across accounts 1ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > getPortfolioSummary > computes gain percent against the starting value, not the current value 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > getPortfolioSummary > splits registered and non-registered balances 0ms
@@ -93,13 +197,13 @@
  ✓ src/features/portfolio/services/portfolioService.test.ts > health score rules > adds 10 for contribution room utilisation between 40% and 60% 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > health score rules > adds 15 for contribution room utilisation above 60% 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > health score rules > does not return NaN when there are no registered limits 0ms
- ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > suggests TFSA and taxable-account actions for the sample portfolio 12ms
+ ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > suggests TFSA and taxable-account actions for the sample portfolio 19ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > flags TFSA room only above 40,000 1ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > recommends the FHSA only with a home goal and room left 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > recommends the RRSP deduction only above 70,000 income 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > needs more than 10,000 of RRSP room for the RRSP recommendation 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > flags taxable exposure only with a large balance and registered room 0ms
- ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > suggests automation only above a 500 monthly budget 1ms
+ ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > suggests automation only above a 500 monthly budget 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > returns every recommendation in priority order when all rules apply 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > never returns more than six recommendations 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateRecommendations > returns nothing for an empty account list 0ms
@@ -107,51 +211,165 @@
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > splits a 1,000 budget between TFSA and the personal account when income is unknown 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > adds an RRSP step with its tax saving for incomes above 60,000 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > skips the RRSP at exactly 60,000 income 0ms
- ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > puts the FHSA first for a home goal and caps it at 40% of the budget 1ms
- ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > skips the FHSA when the account has no room left 0ms
+ ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > puts the FHSA first for a home goal and caps it at 40% of the budget 0ms
+ ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > skips the FHSA when the account has no room left 1ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > numbers priorities consecutively from 1 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > does not create a personal-account step when 50 or less is left 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateContributionPlan > never plans more than the monthly budget 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > reports unused room, a missing contribution plan, and strong performance for the sample portfolio 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > stops warning about a contribution plan once a budget is set 0ms
- ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > flags high taxable exposure above 40% when registered room is open 2ms
+ ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > flags high taxable exposure above 40% when registered room is open 1ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > celebrates a fully used FHSA only with a home goal 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > marks a missing FHSA as critical for a home buyer 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > flags retirement pacing when under 20 years remain and the RRSP is small 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > does not flag retirement pacing once the RRSP is large 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > drops the strong-performance insight when any account lost money 0ms
  ✓ src/features/portfolio/services/portfolioService.test.ts > generateInsights > reports the total unused room in the metric 0ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > normalises the symbol and starts enabled 30ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > stores the threshold as a number 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > saves rules so they can be read back 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > lists the newest rule first 2ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > gives every rule a unique id 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > can disable and re-enable a rule 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > deletes a rule and leaves the others 2ms
- ✓ src/features/alerts/services/alertRules.test.ts > alert rule storage > returns an empty list when nothing is stored 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > market snapshots without an API key > uses built-in fallback prices for known symbols 3ms
- ✓ src/features/alerts/services/alertRules.test.ts > market snapshots without an API key > uses neutral defaults for unknown symbols 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > price_above fires at or over the threshold only 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > price_below fires at or under the threshold only 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > day_change_up fires when the gain reaches the threshold 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > day_change_down fires when the drop reaches the threshold 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > day_change_down never fires for a stock that is up 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > near_52w_high fires when the price is close enough to its high 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > near_52w_low fires when the price is close enough to its low 2ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > never fires for an invalid threshold of 0 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > when an alert fires > never fires for an invalid threshold of -5 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > skips disabled rules 2ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > stores the triggered alert as unread with a readable message 2ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > records when a rule last fired 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > does not fire the same rule again while an unread alert exists 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > respects the 30 minute cooldown after a rule fires 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > fetches each symbol only once when several rules share it 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > marks an alert as read 2ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > clears all triggered alerts 1ms
- ✓ src/features/alerts/services/alertRules.test.ts > evaluateAndTriggerAlerts > removes a rule's triggered alerts when the rule is deleted 1ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildPositions > prefers the brokerage value, then the live quote, then the entry price 1ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildPositions > combines the same symbol held in two accounts 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildPositions > skips a holding with zero quantity 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildPositions > skips a holding with blank symbol 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildPositions > skips a holding with no price at all 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildPositions > skips a holding with NaN entry 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildPositions > ignores a zero or invalid quote and falls back to the entry price 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > toWeights > returns weights that sum to one 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > toWeights > returns nothing for an empty or worthless portfolio 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > toRiskLevel > maps the investor profile onto analyzer levels 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > analyzePortfolio > refuses to call the server without holdings 1ms
+ ✓ src/features/advisor/services/advisorService.test.ts > analyzePortfolio > sends the user's weights and settings 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > analyzePortfolio > shows the server's message for a bad portfolio 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > analyzePortfolio > explains when the server can't be reached 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > analyzePortfolio > handles a response that isn't JSON 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildInsights > says when risk matches the chosen comfort level 1ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildInsights > flags a portfolio riskier than a conservative investor wants as critical, first 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildInsights > notes a portfolio that is safer than the user wants 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildInsights > warns about a single holding and skips correlation for it 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildInsights > calls out a holding whose risk share is far above its money share 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildInsights > warns when every holding lands in one behaviour group 0ms
+ ✓ src/features/advisor/services/advisorService.test.ts > buildInsights > translates a deep drawdown into dollars 12ms
+ ✓ src/utils/formatCurrency.test.ts > formatCurrency > formats CAD currency without decimals 14ms
+ ✓ src/utils/formatCurrency.test.ts > formatCurrency > formats CAD currency with two decimals 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatPercent > adds + for positive values 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatPercent > does not add + for negative values 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatCompactNumber > formats values to K/M suffixes 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatCompactNumber > formats small values as whole numbers 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatting edge cases > formats zero and negative currency 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatting edge cases > rounds whole-dollar currency to the nearest dollar 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatting edge cases > treats zero as a non-negative percent 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatting edge cases > uses the requested number of decimals for percents 0ms
+ ✓ src/utils/formatCurrency.test.ts > formatting edge cases > switches compact formatting exactly at the thresholds 0ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useHistoricalPrices > returns prices and times 57ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useHistoricalPrices > flags an error when there is no history 58ms
+ ✓ src/features/portfolio/hooks/prices.test.ts > useHistoricalPrices > does nothing for an empty symbol 2ms
+ ✓ src/services/apiClient.test.ts > apiClient.get > returns the parsed body and status 1ms
+ ✓ src/services/apiClient.test.ts > apiClient.get > calls the local backend with credentials and a JSON header 1ms
+ ✓ src/services/apiClient.test.ts > apiClient.get > throws with the status code and text when the response is not ok 1ms
+ ✓ src/services/apiClient.test.ts > apiClient.get > passes through a 404 as an error 0ms
+ ✓ src/services/apiClient.test.ts > apiClient.post > sends the body as JSON 0ms
+ ✓ src/services/apiClient.test.ts > apiClient.post > returns the parsed body and status 0ms
+ ✓ src/services/apiClient.test.ts > apiClient.post > throws when the server rejects the request 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > calculateScenario > returns the backend result when the call succeeds 3ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > calculateScenario > reports the backend's error instead of inventing results 1ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > calculateScenario > explains a generic failure when the backend gives no reason 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > calculateScenario > tells the user the server is unreachable instead of showing estimates 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns nothing for a blank query without calling the backend 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns the backend results 1ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > trims and URL-encodes the query 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns nothing when the backend reports failure 1ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > searchAssets > returns nothing when the request throws 2ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > returns an empty list when there is no portfolio 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > flattens positions across accounts 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > accepts the alternative field names ticker, shares and value 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > skips accounts that have no positions 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies BTC as crypto 1ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies ETH as crypto 1ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies bitcoin as crypto 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies SPY as etf 1ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies vti as etf 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies TLT as bond 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies GLD as commodity 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies AAPL as stock 0ms
+ ✓ src/features/scenario/services/scenarioService.test.ts > convertPortfolioToHoldings > classifies UNKNOWN as stock 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > INSTITUTIONS > has unique ids and a card list per institution 1ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > INSTITUTIONS > only contains cards that point back to their institution 1ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > INSTITUTIONS > gives every card a unique id 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > returns every card with a numeric score, best first 1ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > does not mutate the input cards 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > favours no-fee cards for someone who wants no fee 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > scoreCards > scores differently for different profiles 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > getTopPicks > returns three picks by default 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > getTopPicks > respects a custom count 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > getCardsByInstitution > returns the unscored list when there is no profile 0ms
+ ✓ src/features/creditcard/services/creditCardService.test.ts > getCardsByInstitution > keeps all institutions and scores their cards when a profile is given 0ms
+ ✓ src/features/alerts/services/holdingAlertsService.test.ts > buildMoveAlert > ignores moves smaller than the threshold 1ms
+ ✓ src/features/alerts/services/holdingAlertsService.test.ts > buildMoveAlert > alerts on a drop past the threshold 1ms
+ ✓ src/features/alerts/services/holdingAlertsService.test.ts > buildMoveAlert > uses a new id once the move crosses the next threshold step 0ms
+ ✓ src/features/alerts/services/holdingAlertsService.test.ts > buildMoveAlert > skips gains when includeGains is off 0ms
+ ✓ src/features/alerts/services/holdingAlertsService.test.ts > buildMoveAlert > ignores quotes without a daily change 0ms
+ ✓ src/features/alerts/services/holdingAlertsService.test.ts > isCryptoTicker > detects crypto symbols 0ms
+ ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels price_above as Price Above 1ms
+ ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels price_below as Price Below 0ms
+ ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels day_change_up as Daily Gain >= X% 0ms
+ ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels day_change_down as Daily Drop >= X% 0ms
+ ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels near_52w_high as Near 52-Week High 0ms
+ ✓ src/features/alerts/services/userAlertsService.test.ts > getConditionLabel > labels near_52w_low as Near 52-Week Low 0ms
+ ✓ src/features/portfolio/hooks/usePortfolioHistory.test.ts > combineHistories > sums quantity x close across holdings 1ms
+ ✓ src/features/portfolio/hooks/usePortfolioHistory.test.ts > combineHistories > carries the last close forward over days a market was closed 1ms
+ ✓ src/features/portfolio/hooks/usePortfolioHistory.test.ts > combineHistories > returns nothing when no history loaded 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > countPlatforms > counts each platform the holdings are on once 1ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > countPlatforms > ignores case, spaces and missing platforms 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > countPlatforms > is zero for no holdings 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > TYPE_STYLES > has a capitalised label and a colour for stock 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > TYPE_STYLES > has a capitalised label and a colour for etf 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > TYPE_STYLES > has a capitalised label and a colour for crypto 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > TYPE_STYLES > has a capitalised label and a colour for cash 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > TYPE_STYLES > has a capitalised label and a colour for bond 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > TYPE_STYLES > has a capitalised label and a colour for commodity 0ms
+ ✓ src/features/dashboard/pages/dashboardMetrics.test.ts > TYPE_STYLES > has a capitalised label and a colour for other 0ms
+ ✓ src/app/routes.test.tsx > public pages > landing page 898ms
+ ✓ src/app/routes.test.tsx > public pages > /login 86ms
+ ✓ src/app/routes.test.tsx > public pages > /signup 33ms
+ ✓ src/app/routes.test.tsx > public pages > an unknown address goes to the landing page 52ms
+ ✓ src/app/routes.test.tsx > sign-in guard > /dashboard sends signed-out visitors to log in 30ms
+ ✓ src/app/routes.test.tsx > sign-in guard > /portfolio sends signed-out visitors to log in 29ms
+ ✓ src/app/routes.test.tsx > sign-in guard > /assets sends signed-out visitors to log in 28ms
+ ✓ src/app/routes.test.tsx > sign-in guard > /advisor sends signed-out visitors to log in 25ms
+ ✓ src/app/routes.test.tsx > sign-in guard > /scenario sends signed-out visitors to log in 30ms
+ ✓ src/app/routes.test.tsx > sign-in guard > /settings sends signed-out visitors to log in 25ms
+ ✓ src/app/routes.test.tsx > sign-in guard > shows a spinner while the session is still loading 25ms
+ ✓ src/app/routes.test.tsx > sign-in guard > sends signed-in visitors from the login page to the dashboard 45ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /dashboard renders 38ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /portfolio renders 32ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /assets renders 36ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /portfolio/add renders 35ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /risk renders 28ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /advisor renders 39ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /news renders 32ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /alerts renders 38ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /scenario renders 31ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /creditcard renders 30ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /connections renders 35ms
+ ✓ src/app/routes.test.tsx > signed-in pages with no holdings and the back end offline > /settings renders 27ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /dashboard renders 38ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /portfolio renders 35ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /assets renders 30ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /portfolio/add renders 34ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /risk renders 26ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /advisor renders 34ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /news renders 28ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /alerts renders 30ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /scenario renders 35ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /creditcard renders 24ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /connections renders 28ms
+ ✓ src/app/routes.test.tsx > signed-in pages with holdings and the back end offline > /settings renders 27ms
+ ✓ src/app/routes.test.tsx > pages show the user's own holdings > /assets lists AAPL and VFV 31ms
+ ✓ src/app/routes.test.tsx > pages show the user's own holdings > /dashboard lists AAPL and VFV 35ms
+ ✓ src/app/routes.test.tsx > pages show the user's own holdings > the empty dashboard invites a new user to add a holding 44ms
+ ✓ src/app/routes.test.tsx > asset details > shows a holding the user owns 27ms
+ ✓ src/app/routes.test.tsx > asset details > explains when the holding does not exist 26ms
 
- Test Files  7 passed (7)
-      Tests  144 passed (144)
-   Start at  18:10:17
-   Duration  513ms (transform 325ms, setup 0ms, collect 503ms, tests 131ms, environment 1ms, prepare 586ms)
+ Test Files  22 passed (22)
+      Tests  359 passed (359)
+   Start at  21:06:10
+   Duration  3.65s (transform 1.42s, setup 2.01s, collect 1.35s, tests 4.48s, environment 6.18s, prepare 2.31s)
 

@@ -53,7 +53,21 @@ export default function PortfolioAccountsPage() {
     contributionRoom: 0,
     contributionUsed: 0,
     contributionLimit: 0,
-    purpose: account.type === "PERSONAL" ? "Non-registered investment account" : "Registered investment account",
+    contributionNote: "SnapTrade does not provide CRA contribution room or contribution history.",
+    roomUnknown: ["TFSA", "FHSA", "RRSP"].includes(account.type),
+    purpose: account.type === "TFSA"
+      ? "Tax-Free Savings Account"
+      : account.type === "FHSA"
+        ? "First Home Savings Account"
+        : account.type === "RRSP"
+          ? "Registered Retirement Savings Plan"
+          : account.type === "CHECKING"
+            ? "Chequing account"
+            : account.type === "SAVINGS"
+              ? "Savings account"
+              : account.type === "CASH"
+                ? "Cash account"
+                : "Non-registered investment account",
     taxBenefit: account.type === "PERSONAL"
       ? "Capital gains are taxable. Dividends receive favorable tax treatment."
       : "Tax treatment is determined by the account category.",

@@ -25,6 +25,7 @@ export default function PortfolioStructureCharts({ accounts }: Props) {
   const accountDistribution = accounts
     .filter((acc) => acc.balance > 0)
     .map((acc) => ({
+    id: acc.id,
     type: acc.type,
     name: acc.name,
     value: acc.balance,
@@ -40,16 +41,24 @@ export default function PortfolioStructureCharts({ accounts }: Props) {
   const nonRegisteredValue = totalValue - registeredValue
   const registeredPercent = totalValue > 0 ? (registeredValue / totalValue) * 100 : 0
 
-  // Contribution room usage
-  const contributionData = accounts
-    .filter((acc) => acc.type !== 'PERSONAL')
-    .map((acc) => ({
-      type: acc.type,
-      used: acc.contributionUsed,
-      remaining: acc.contributionRoom,
-      total: acc.contributionLimit,
-      usedPercent: acc.contributionLimit > 0 ? (acc.contributionUsed / acc.contributionLimit) * 100 : 0,
-    }))
+  const contributionData = (['TFSA', 'FHSA', 'RRSP'] as const).map((type) => {
+    const typeAccounts = accounts.filter((account) => account.type === type)
+    const used = typeAccounts.reduce((sum, account) => sum + account.contributionUsed, 0)
+    const remaining = typeAccounts.reduce((sum, account) => sum + account.contributionRoom, 0)
+    const total = typeAccounts.reduce((sum, account) => sum + account.contributionLimit, 0)
+
+    return {
+      type,
+      accountCount: typeAccounts.length,
+      balance: typeAccounts.reduce((sum, account) => sum + account.balance, 0),
+      roomUnknown: typeAccounts.length === 0 || typeAccounts.some((account) => account.roomUnknown),
+      used,
+      remaining,
+      total,
+      usedPercent: total > 0 ? (used / total) * 100 : 0,
+    }
+  })
+  const hasUnknownRoom = contributionData.some((data) => data.accountCount > 0 && data.roomUnknown)
 
   return (
     <section>
@@ -66,7 +75,7 @@ export default function PortfolioStructureCharts({ accounts }: Props) {
           <CardHeading icon="layers">Account distribution</CardHeading>
           <div className="space-y-4">
             {accountDistribution.map((acc) => (
-              <div key={acc.type} className="group">
+              <div key={acc.id} className="group">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold text-zinc-700 transition-colors group-hover:text-blue-700 dark:text-zinc-300 dark:group-hover:text-blue-300">
                     {acc.name}
@@ -150,9 +159,13 @@ export default function PortfolioStructureCharts({ accounts }: Props) {
         {/* Contribution Room Usage */}
         <Card className="lg:col-span-2">
           <CardHeading icon="piggy">Contribution room usage</CardHeading>
+          <p className="mb-5 text-sm text-zinc-500 dark:text-zinc-400">
+            {hasUnknownRoom
+              ? "Account balances are live from SnapTrade. SnapTrade does not provide CRA contribution room or contribution history, so room usage is not estimated."
+              : "Contribution-room figures use the details in your investor profile. Verify registered-account room with your CRA records."}
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {contributionData.length > 0 ? (
-              contributionData.map((data) => (
+            {contributionData.map((data) => (
                 <div
                   key={data.type}
                   className="rounded-xl bg-zinc-50 p-5 dark:bg-white/[0.03]"
@@ -162,36 +175,42 @@ export default function PortfolioStructureCharts({ accounts }: Props) {
                       {data.type}
                     </div>
                     <div className="text-4xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">
-                      {data.usedPercent.toFixed(0)}%
+                      {formatCurrency(data.balance)}
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      {data.accountCount} linked {data.accountCount === 1 ? 'account' : 'accounts'} · current balance
                     </div>
                   </div>
-                  <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-white/[0.08]">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-500"
-                      style={{ width: `${Math.min(data.usedPercent, 100)}%` }}
-                    />
-                  </div>
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium text-zinc-500 dark:text-zinc-500">Used</span>
-                      <span className="font-bold text-zinc-700 dark:text-zinc-200">{formatCurrency(data.used)}</span>
+                  {data.accountCount > 0 && !data.roomUnknown ? (
+                    <>
+                      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-white/[0.08]">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-500"
+                          style={{ width: `${Math.min(data.usedPercent, 100)}%` }}
+                        />
+                      </div>
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between items-center">
+                          <span className="font-medium text-zinc-500 dark:text-zinc-500">Used</span>
+                          <span className="font-bold text-zinc-700 dark:text-zinc-200">{formatCurrency(data.used)}</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="font-medium text-zinc-500 dark:text-zinc-500">Remaining</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(data.remaining)}</span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-zinc-200 pt-2 dark:border-zinc-800">
+                          <span className="font-medium text-zinc-500 dark:text-zinc-500">Annual Limit</span>
+                          <span className="font-bold text-zinc-950 dark:text-white">{formatCurrency(data.total)}</span>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="rounded-lg bg-zinc-100 p-3 text-center text-sm text-zinc-500 dark:bg-white/[0.04] dark:text-zinc-400">
+                      {data.accountCount > 0 ? 'Contribution room unavailable from SnapTrade' : 'No linked account'}
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium text-zinc-500 dark:text-zinc-500">Remaining</span>
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(data.remaining)}</span>
-                    </div>
-                    <div className="flex items-center justify-between border-t border-zinc-200 pt-2 dark:border-zinc-800">
-                      <span className="font-medium text-zinc-500 dark:text-zinc-500">Annual Limit</span>
-                      <span className="font-bold text-zinc-950 dark:text-white">{formatCurrency(data.total)}</span>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              ))
-            ) : (
-              <div className="py-8 text-center text-zinc-500 dark:text-zinc-400 lg:col-span-2">
-                No contribution room data available
-              </div>
-            )}
+            ))}
           </div>
         </Card>
       </div>

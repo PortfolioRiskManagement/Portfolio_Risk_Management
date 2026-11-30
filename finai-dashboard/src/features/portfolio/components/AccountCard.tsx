@@ -23,13 +23,15 @@ const ACCOUNT_STYLES: Record<string, { icon: IconName; tile: string }> = {
   PERSONAL: { icon: 'portfolio', tile: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' },
 }
 
+const REGISTERED_ACCOUNT_TYPES: Account['type'][] = ['TFSA', 'FHSA', 'RRSP']
+
 export default function AccountCard({ account, holdings = [] }: Props) {
   const [showDetails, setShowDetails] = useState(false)
 
   const statusBadge = STATUS_BADGES[account.status] ?? STATUS_BADGES.normal
   const style = ACCOUNT_STYLES[account.type] ?? ACCOUNT_STYLES.PERSONAL
   // Non-registered accounts have no contribution limit, so there is no room to track.
-  const hasContributionLimit = account.type !== 'PERSONAL' && !account.roomUnknown
+  const hasContributionLimit = REGISTERED_ACCOUNT_TYPES.includes(account.type) && !account.roomUnknown
   const isOver = account.contributionRoom < 0
   const contributionPercent = hasContributionLimit && account.contributionLimit > 0 ? (account.contributionUsed / account.contributionLimit) * 100 : 0
   const isUp = account.gain >= 0

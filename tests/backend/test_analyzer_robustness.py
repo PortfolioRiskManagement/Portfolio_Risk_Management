@@ -122,6 +122,25 @@ def test_empty_download_gives_a_helpful_error(monkeypatch) -> None:
         PortfolioAnalyzer({"AAA": 1.0})
 
 
+def test_non_overlapping_price_history_gives_a_helpful_error(monkeypatch) -> None:
+    dates = pd.bdate_range("2024-01-01", periods=300)
+    prices = pd.DataFrame(
+        {
+            "AAA": np.where(np.arange(300) < 100, 100 + np.arange(300), np.nan),
+            "BBB": np.where(np.arange(300) >= 200, 200 + np.arange(300), np.nan),
+        },
+        index=dates,
+    )
+    monkeypatch.setattr(
+        portfolio_analyzer.yf,
+        "download",
+        lambda *a, **k: pd.concat({"Adj Close": prices}, axis=1),
+    )
+
+    with pytest.raises(ValueError, match="Not enough overlapping price history"):
+        PortfolioAnalyzer({"AAA": 0.5, "BBB": 0.5})
+
+
 def test_crypto_weekends_do_not_dilute_stock_volatility(monkeypatch) -> None:
     rng = np.random.default_rng(9)
     every_day = pd.date_range("2024-01-01", periods=420)

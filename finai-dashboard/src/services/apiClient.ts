@@ -4,7 +4,7 @@
  */
 
 /** Flask backend; set VITE_API_URL to point the app at a deployed server. */
-export const API_BASE_URL: string = import.meta.env.VITE_API_URL || 'http://localhost:5001'
+export const API_BASE_URL: string = (import.meta.env.VITE_API_URL || 'http://localhost:5001').replace(/\/+$/, '')
 
 interface ApiResponse<T> {
 	data: T

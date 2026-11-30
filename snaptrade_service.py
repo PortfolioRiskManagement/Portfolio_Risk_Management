@@ -115,7 +115,11 @@ def normalize_account_category(account: dict[str, Any]) -> str:
             return category
     if "PERSONAL" in text or "NONREGISTERED" in text or "TAXABLE" in text:
         return "PERSONAL"
-    if "CASH" in text or "DEPOSIT" in text or "CHECKING" in text:
+    if "CHECKING" in text or "CHEQUING" in text:
+        return "CHECKING"
+    if "SAVING" in text:
+        return "SAVINGS"
+    if "CASH" in text or "DEPOSIT" in text:
         return "CASH"
     if "INVESTMENT" in text:
         return "PERSONAL"
@@ -143,10 +147,11 @@ def get_snaptrade_portfolio() -> dict[str, Any]:
             balance_cad = amount if currency == "CAD" else 0.0
         account_total_cad += balance_cad
         local_account_id = f"account-{index}"
+        account_type = normalize_account_category(account)
         normalized_accounts.append({
             "id": local_account_id,
             "name": str(account.get("name") or account.get("institution_name") or "Unknown account"),
-            "type": normalize_account_category(account),
+            "type": account_type,
             "balance": balance_cad,
             "currency": "CAD",
         })
@@ -162,8 +167,7 @@ def get_snaptrade_portfolio() -> dict[str, Any]:
         except Exception:
             positions = []
 
-        account_category = normalize_account_category(account)
-        if account_category == "CASH" and balance_cad > 0:
+        if account_type in ("CASH", "CHECKING", "SAVINGS") and balance_cad > 0:
             account_name = str(account.get("name") or "Cash account")
             symbol = "CASH"
             if "MSB" in account_name.upper():
@@ -173,7 +177,7 @@ def get_snaptrade_portfolio() -> dict[str, Any]:
             normalized_holdings.append({
                 "id": f"{local_account_id}-cash",
                 "accountId": local_account_id,
-                "accountType": "CASH",
+                "accountType": account_type,
                 "symbol": symbol,
                 "name": account_name,
                 "quantity": 1,
@@ -211,6 +215,30 @@ def get_snaptrade_portfolio() -> dict[str, Any]:
                 "platform": "Wealthsimple",
                 "kind": str(instrument.get("kind") or "asset"),
             })
+
+    name_counts: dict[tuple[str, str], int] = {}
+    for account in normalized_accounts:
+        key = (account["type"], account["name"].casefold())
+        name_counts[key] = name_counts.get(key, 0) + 1
+
+    name_occurrences: dict[tuple[str, str], int] = {}
+    account_type_labels = {
+        "CASH": "Cash",
+        "CHECKING": "Chequing",
+        "SAVINGS": "Savings",
+    }
+    for account in normalized_accounts:
+        key = (account["type"], account["name"].casefold())
+        label = account_type_labels.get(account["type"])
+        suffix = ""
+        if name_counts[key] > 1:
+            occurrence = name_occurrences.get(key, 0) + 1
+            name_occurrences[key] = occurrence
+            suffix = f" ({label.lower() if label else account['type'].lower()} {occurrence})"
+        if label:
+            account["name"] = f"{label} — {account['name']}{suffix}"
+        elif suffix:
+            account["name"] = f"{account['name']}{suffix}"
 
     return {
         "success": True,

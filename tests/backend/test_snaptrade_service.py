@@ -253,8 +253,11 @@ def test_account_value_rounds_to_cents(monkeypatch) -> None:
         ({"raw_type": "Taxable"}, "PERSONAL"),
         ({"name": "Non-registered", "raw_type": "NONREGISTERED"}, "PERSONAL"),
         ({"name": "Investment account"}, "PERSONAL"),
+        ({"name": "Chequing"}, "CHECKING"),
+        ({"raw_type": "CHECKING"}, "CHECKING"),
+        ({"name": "Savings"}, "SAVINGS"),
+        ({"raw_type": "SAVINGS"}, "SAVINGS"),
         ({"name": "Cash"}, "CASH"),
-        ({"name": "Checking"}, "CASH"),
         ({"raw_type": "DEPOSIT"}, "CASH"),
         ({"name": "Crypto wallet"}, "UNKNOWN"),
         ({}, "UNKNOWN"),
@@ -321,6 +324,34 @@ def test_portfolio_skips_empty_cash_accounts(monkeypatch) -> None:
     _use(monkeypatch, _client(accounts=[_account("c1", name="Cash", amount=0)]))
 
     assert st.get_snaptrade_portfolio()["holdings"] == []
+
+
+@pytest.mark.parametrize(
+    "name, raw_type, expected_type",
+    [
+        ("Everyday Chequing", "CHECKING", "CHECKING"),
+        ("High Interest Savings", "SAVINGS", "SAVINGS"),
+    ],
+)
+def test_portfolio_keeps_cash_account_types_distinct(monkeypatch, name, raw_type, expected_type) -> None:
+    _use(monkeypatch, _client(accounts=[_account("c1", name=name, raw_type=raw_type, amount=750)]))
+
+    result = st.get_snaptrade_portfolio()
+
+    assert result["accounts"][0]["type"] == expected_type
+    assert result["holdings"][0]["accountType"] == expected_type
+
+
+def test_portfolio_disambiguates_repeated_account_names(monkeypatch) -> None:
+    accounts = [
+        _account("c1", name="Wealthsimple", raw_type="CASH"),
+        _account("c2", name="Wealthsimple", raw_type="CASH"),
+    ]
+    _use(monkeypatch, _client(accounts=accounts))
+
+    names = [account["name"] for account in st.get_snaptrade_portfolio()["accounts"]]
+
+    assert names == ["Cash — Wealthsimple (cash 1)", "Cash — Wealthsimple (cash 2)"]
 
 
 def test_portfolio_keeps_the_account_when_positions_fail(monkeypatch) -> None:

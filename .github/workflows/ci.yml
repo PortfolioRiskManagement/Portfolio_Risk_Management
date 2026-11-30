@@ -98,7 +98,9 @@ jobs:
 
       - name: Install dependencies
         working-directory: finai-mobile
-        run: npm ci
+        # npm install, not npm ci: a lockfile made on macOS omits Linux-only optional packages
+        # (@emnapi/* for the ESLint resolver), which makes npm ci fail on the Linux runner.
+        run: npm install --no-audit --no-fund
 
       - name: Lint
         working-directory: finai-mobile

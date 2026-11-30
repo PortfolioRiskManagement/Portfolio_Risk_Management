@@ -29,7 +29,9 @@ export default function AddStockPage() {
   const [results, setResults] = useState<AssetSearchResult[]>([])
   const [selected, setSelected] = useState<AssetSearchResult | null>(null)
   const [entry, setEntry] = useState("")
-  const [qty, setQty] = useState<number>(1)
+  // Kept as typed text (like the entry price) so the field can be cleared without becoming "0"
+  const [qtyText, setQtyText] = useState("1")
+  const qty = Number(qtyText)
   const [platform, setPlatform] = useState<string>("Manual")
   const [account, setAccount] = useState<AccountType>("TFSA")
 
@@ -135,7 +137,7 @@ export default function AddStockPage() {
         </select>
 
         <label htmlFor="add-stock-quantity" className="mb-2 block text-zinc-700 dark:text-zinc-200">Quantity</label>
-        <input id="add-stock-quantity" className={fieldClass} type="number" min="0" step="any" value={qty} onChange={e => setQty(Number(e.target.value))} />
+        <input id="add-stock-quantity" className={fieldClass} type="number" min="0" step="any" value={qtyText} onChange={e => setQtyText(e.target.value)} />
 
         {Number(entry) > 0 && qty > 0 && (
           <div className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">

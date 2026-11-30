@@ -9,7 +9,7 @@ FIN/AI is tested at four levels. Every level runs offline except the browser tes
 | Back end: API routes, risk engine, scenarios, SnapTrade | pytest | `tests/backend/` | 291 |
 | Web app: logic, hooks, pages, sign-in | Vitest + React Testing Library | `finai-dashboard/src/**/*.test.ts(x)` | 359 |
 | Mobile app: metrics, formatting, server calls | Vitest | `finai-mobile/src/**/*.test.ts` | 72 |
-| Browser (end to end), desktop and phone size | Playwright | `finai-dashboard/e2e/` | 36 |
+| Browser (end to end), desktop and phone size | Playwright | `finai-dashboard/e2e/` | 40 |
 
 The full QA report, with the bugs these tests found and screenshots of every screen, is in [docs/qa/QA_REPORT.md](../docs/qa/QA_REPORT.md).
 
@@ -57,7 +57,7 @@ npx playwright show-report           # open the HTML report
 
 **Mobile** (`finai-mobile/src/lib/`): portfolio metrics and insights, money and date formatting, server calls with timeouts, SnapTrade parsing, account grouping. React Native itself is replaced by a small stand-in (`src/test/react-native.ts`) because it only runs on a device.
 
-**Browser** (`finai-dashboard/e2e/`): landing and sign-in pages, every signed-in page through the sidebar, adding, merging and removing holdings, asset search and filters, AI Advisor, a full Scenario Lab replay, the credit card questionnaire, alert settings, dark mode, sign out, phone-size layout of every page, and the mobile app.
+**Browser** (`finai-dashboard/e2e/`): unnamed-button checks on every page, landing and sign-in pages, every signed-in page through the sidebar, adding, merging and removing holdings, asset search and filters, AI Advisor, a full Scenario Lab replay, the credit card questionnaire, alert settings, dark mode, sign out, phone-size layout of every page, and the mobile app.
 
 ## CI
 

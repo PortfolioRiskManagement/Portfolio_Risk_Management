@@ -9,11 +9,11 @@ Test pass on branch `qa/full-app-tests`, November 29, 2026, against `main` at `a
 | Back-end tests (pytest) | 199 | **291** |
 | Web tests (Vitest) | 172 | **359** |
 | Mobile tests (Vitest) | 0 | **72** |
-| Browser tests (Playwright) | 0 | **36** |
+| Browser tests (Playwright) | 0 | **40** |
 | Back-end line coverage | 66% | **88%** (95% without the unused example script) |
 | Web line coverage | 19% (never measured before) | **63%** |
 | SnapTrade service coverage | 11% | **98%** |
-| Bugs found and fixed | | **9** |
+| Bugs found and fixed | | **12** |
 
 All tests pass. Lint: 0 errors on web and mobile. The web build, the mobile type check and CI all pass.
 
@@ -23,7 +23,8 @@ All tests pass. Lint: 0 errors on web and mobile. The web build, the mobile type
 2. **Component tests** in a simulated browser: every page renders signed in and signed out, with and without holdings, and with the back end offline. Sign-in, sign-up and password-reset forms are tested, including error messages.
 3. **Browser tests** in real Chromium against the running app and live market data: clicking through every page, adding and removing holdings, running a 2008 crisis replay, the AI Advisor, the credit card questionnaire, dark mode, and sign out.
 4. **Phone-size tests**: every main page at Pixel 7 size must fit without sideways scrolling, and the menu must open and close.
-5. **Mobile app** running on the web: welcome, log in, and the signed-in Home, Portfolio, Holdings and Settings tabs.
+5. **Accessibility checks**: no page may have a button or link without a name a screen reader can announce.
+6. **Mobile app** running on the web: welcome, log in, and the signed-in Home, Portfolio, Holdings and Settings tabs.
 
 Outside services are replaced with fakes in unit tests (Yahoo Finance, Finnhub, SnapTrade, the Bank of Canada exchange rate, Supabase), so they run offline and give the same result every time. Browser tests sign in with a local session and never touch a real Supabase account.
 
@@ -40,6 +41,9 @@ Outside services are replaced with fakes in unit tests (Yahoo Finance, Finnhub, 
 | 7 | Assets page on phones | The page was 246 px wider than a phone screen: the filter row never wrapped and the card columns had fixed widths. | Filters wrap; cards stack on small screens. |
 | 8 | Assets type filter | Only offered Stock, Crypto and ETF, so bond, commodity and cash holdings could not be filtered. | Options are built from the types the user holds. |
 | 9 | Back end CORS | The mobile app running in a browser (Expo web, port 8081) could not load any prices. | Added the Expo web ports to the allowed origins (development only; phones are unaffected). |
+| 10 | Add Stock, quantity | Clearing the quantity turned it into "0", so typing 10 gave "010". | Keep the typed text, as the entry price field already did. |
+| 11 | Scenario Lab report | The close (X) button had no name for screen readers. | Named it "Close report". |
+| 12 | Settings | The three alert on/off switches had no names for screen readers. | Each switch is named after its setting. |
 
 Each fix has a test that failed before it and passes now.
 

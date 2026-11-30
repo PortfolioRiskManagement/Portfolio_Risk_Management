@@ -228,6 +228,18 @@ test.describe("a brand-new user", () => {
     await expect(page.getByRole("link", { name: /^SHOP / })).toBeVisible()
   })
 
+  test("the quantity can be cleared and retyped (it used to become 010)", async ({ page }) => {
+    await page.goto("/portfolio/add")
+    const quantity = page.getByLabel("Quantity")
+    await expect(quantity).toHaveValue("1")
+
+    await quantity.fill("")
+    await expect(quantity).toHaveValue("")
+    await quantity.pressSequentially("10")
+
+    await expect(quantity).toHaveValue("10")
+  })
+
   test("adding the same stock twice merges it into one position", async ({ page }) => {
     for (const [qty, price] of [["10", "100"], ["10", "200"]]) {
       await page.goto("/portfolio/add")

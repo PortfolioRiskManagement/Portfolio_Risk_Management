@@ -6,6 +6,7 @@ import AccountCard from "../components/AccountCard"
 import { formatCurrency } from "../../../utils/formatCurrency"
 import { useSnapTradePortfolio } from "../hooks/useSnapTradePortfolio"
 import type { Account } from "../types/portfolio.types"
+import EmptyPortfolio from "../../../components/ui/EmptyPortfolio"
 
 export default function PortfolioAccountsPage() {
   const { data: snapTradePortfolio } = useSnapTradePortfolio()
@@ -14,6 +15,7 @@ export default function PortfolioAccountsPage() {
     profile,
     summary,
     isLoading,
+    hasHoldings,
     updateProfile,
   } = usePortfolio()
 
@@ -30,10 +32,13 @@ export default function PortfolioAccountsPage() {
     )
   }
 
-  if (!summary) {
+  if (!hasHoldings) {
     return (
-      <PageShell title="Portfolio">
-        <div className="text-zinc-400">Unable to load portfolio data</div>
+      <PageShell title="Portfolio" subtitle="Your registered and personal accounts">
+        <div className="space-y-10">
+          <EmptyPortfolio feature="accounts and contribution room" />
+          <PortfolioProfile profile={profile} onUpdate={updateProfile} />
+        </div>
       </PageShell>
     )
   }
@@ -58,7 +63,7 @@ export default function PortfolioAccountsPage() {
 
   const displayedAccounts = liveAccounts.length > 0
     ? liveAccounts.filter((account) => account.balance > 0)
-    : accounts
+    : accounts.filter((account) => account.balance > 0)
   const displayedTotal = liveAccounts.length > 0
     ? snapTradePortfolio?.accountValueCad ?? 0
     : summary.totalValue

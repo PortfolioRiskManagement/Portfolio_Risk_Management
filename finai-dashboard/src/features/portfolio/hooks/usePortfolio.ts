@@ -19,7 +19,12 @@ import {
 
 const PROFILE_STORAGE_KEY = 'finai_profile_v1'
 
-const DEFAULT_PROFILE: UserProfile = {
+/** Nothing is assumed about the user; every field comes from their investor profile. */
+const EMPTY_PROFILE: UserProfile = {}
+
+// Values earlier versions pre-filled as a sample profile. A saved profile that still has
+// all of them unchanged was never edited, so those fields are dropped.
+const OLD_SAMPLE_PROFILE: Partial<UserProfile> = {
   annualIncome: 75000,
   age: 32,
   province: 'ON',
@@ -33,57 +38,54 @@ const DEFAULT_PROFILE: UserProfile = {
   timeHorizon: 'long',
   investmentGoal: 'growth',
   hasDebtPriority: false,
-  // TFSA/FHSA contributions default to the cost of the holdings in those accounts until entered
   fhsaYearOpened: 2025,
 }
 
 // Contribution numbers that used to be saved as sample defaults; drop them so holdings drive the numbers
-const OLD_SAMPLE_DEFAULTS: Partial<UserProfile> = {
+const OLD_SAMPLE_CONTRIBUTIONS: Partial<UserProfile> = {
   tfsaContributions: 23438,
   fhsaContributionsBeforeThisYear: 7744,
   rrspContributionsThisYear: 4000,
 }
 
-function loadProfile(): UserProfile {
+function dropMatching(saved: UserProfile, sample: Partial<UserProfile>, requireAll: boolean) {
+  const entries = Object.entries(sample) as [keyof UserProfile, unknown][]
+  const matches = entries.filter(([key, value]) => saved[key] === value)
+  if (requireAll && matches.length !== entries.length) return
+  for (const [key] of matches) delete saved[key]
+}
+
+export function loadProfile(): UserProfile {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY)
-    if (!raw) return DEFAULT_PROFILE
-    const saved = JSON.parse(raw) as UserProfile
-    for (const [key, value] of Object.entries(OLD_SAMPLE_DEFAULTS)) {
-      if (saved[key as keyof UserProfile] === value) delete saved[key as keyof UserProfile]
-    }
-    return { ...DEFAULT_PROFILE, ...saved }
+    if (!raw) return EMPTY_PROFILE
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return EMPTY_PROFILE
+    const saved = { ...(parsed as UserProfile) }
+    dropMatching(saved, OLD_SAMPLE_CONTRIBUTIONS, false)
+    dropMatching(saved, OLD_SAMPLE_PROFILE, true)
+    return saved
   } catch {
-    return DEFAULT_PROFILE
+    return EMPTY_PROFILE
   }
 }
 
 export function usePortfolio() {
-  const { holdings } = useHoldings()
+  const { holdings, ready } = useHoldings()
   const prices = useLivePrices(holdings.map((h) => h.symbol))
   const positions = useMemo(
     () =>
       holdings.map((h) => ({
         account: h.account ?? 'PERSONAL',
-        // entry price until the live quote loads
-        value: (prices[h.symbol.toUpperCase()] ?? h.entry) * h.quantity,
+        // Brokerage value when connected, otherwise live quote; entry price until the quote loads
+        value: h.source === 'live' && Number.isFinite(h.value)
+          ? (h.value as number)
+          : (prices[h.symbol.toUpperCase()] ?? h.entry) * h.quantity,
         cost: h.entry * h.quantity,
       })),
     [holdings, prices]
   )
-  const [accounts, setAccounts] = useState<Account[]>([])
   const [profile, setProfile] = useState<UserProfile>(loadProfile)
-  const [summary, setSummary] = useState<PortfolioSummary | null>(null)
-  const [recommendations, setRecommendations] = useState<Recommendation[]>([])
-  const [contributionPlans, setContributionPlans] = useState<ContributionPlan[]>([])
-  const [insights, setInsights] = useState<PortfolioInsight[]>([])
-  // Everything is computed locally; kept for callers that show a loading state
-  const isLoading = false
-
-  // Balances come from holdings; contribution room from the profile (age, income, contribution history)
-  useEffect(() => {
-    setAccounts(buildAccounts(profile, positions))
-  }, [profile, positions])
 
   useEffect(() => {
     try {
@@ -93,27 +95,24 @@ export function usePortfolio() {
     }
   }, [profile])
 
-  useEffect(() => {
-    if (accounts.length > 0) {
-      setSummary(getPortfolioSummary(accounts))
-      setRecommendations(generateRecommendations(accounts, profile))
-      setContributionPlans(generateContributionPlan(accounts, profile))
-      setInsights(generateInsights(accounts, profile))
-    }
-  }, [accounts, profile])
-
-  const updateProfile = (newProfile: UserProfile) => {
-    setProfile(newProfile)
-  }
+  // Balances come from holdings; contribution room from the profile (age, income, contribution history)
+  const accounts = useMemo<Account[]>(() => buildAccounts(profile, positions), [profile, positions])
+  const summary = useMemo<PortfolioSummary>(() => getPortfolioSummary(accounts), [accounts])
+  const recommendations = useMemo<Recommendation[]>(() => generateRecommendations(accounts, profile), [accounts, profile])
+  const contributionPlans = useMemo<ContributionPlan[]>(() => generateContributionPlan(accounts, profile), [accounts, profile])
+  const insights = useMemo<PortfolioInsight[]>(() => generateInsights(accounts, profile), [accounts, profile])
 
   return {
     accounts,
+    holdings,
     profile,
     summary,
     recommendations,
     contributionPlans,
     insights,
-    isLoading,
-    updateProfile,
+    /** True until we know whether a connected brokerage supplies the holdings. */
+    isLoading: !ready,
+    hasHoldings: holdings.length > 0,
+    updateProfile: setProfile,
   }
 }

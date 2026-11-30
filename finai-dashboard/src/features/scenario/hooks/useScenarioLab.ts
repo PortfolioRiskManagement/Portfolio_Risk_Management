@@ -104,7 +104,7 @@ export function useScenarioLab() {
 
 	const runScenario = async (scenarioId: string) => {
 		if (!holdings.length) {
-			setError('No portfolio holdings available')
+			setError('Add holdings or connect an account to run a scenario.')
 			return
 		}
 
@@ -122,7 +122,8 @@ export function useScenarioLab() {
 			setIsAnimating(true)
 		} catch (err) {
 			console.error('Error running scenario:', err)
-			setError('Failed to calculate scenario impact')
+			setError(err instanceof Error ? err.message : 'Failed to calculate scenario impact')
+			setScenarioImpact(null)
 			setIsAnimating(false)
 		} finally {
 			setIsLoading(false)

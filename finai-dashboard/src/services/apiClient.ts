@@ -3,7 +3,8 @@
  * Note: This avoids external dependencies like axios
  */
 
-const API_BASE_URL = 'http://localhost:5001'
+/** Flask backend; set VITE_API_URL to point the app at a deployed server. */
+export const API_BASE_URL: string = import.meta.env.VITE_API_URL || 'http://localhost:5001'
 
 interface ApiResponse<T> {
 	data: T

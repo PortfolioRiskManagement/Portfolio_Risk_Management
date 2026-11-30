@@ -6,7 +6,7 @@
 This directory contains backend data preparation and portfolio analytics logic used by API routes.
 
 ## Key files
-- `data_loader.py` : Portfolio ingestion/normalization and mock portfolio generation helpers.
+- `data_loader.py` : Portfolio ingestion helpers (from a dict or CSV, with sector lookup).
 - `portfolio_analyzer.py` : Core portfolio analytics and risk metric computation logic.
 - `example_notebook.py` : Example exploratory workflow file for data/analysis experiments.
 

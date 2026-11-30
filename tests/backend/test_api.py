@@ -51,14 +51,12 @@ def test_analyze_portfolio_returns_success_with_mocked_analyzer(monkeypatch) -> 
             }
 
     monkeypatch.setattr(app_module, "PortfolioAnalyzer", _FakeAnalyzer)
-    monkeypatch.setattr(
-        app_module.PortfolioLoader,
-        "create_mock_portfolio",
-        staticmethod(lambda: pd.DataFrame([{"Ticker": "AAPL", "Weight": 0.6}, {"Ticker": "MSFT", "Weight": 0.4}])),
-    )
-
     client = app_module.app.test_client()
-    response = client.post("/api/portfolio/analyze", json={"risk_tolerance": "low", "lookback_days": 90})
+    rows = [{"Ticker": "AAPL", "Weight": 0.6}, {"Ticker": "MSFT", "Weight": 0.4}]
+    response = client.post(
+        "/api/portfolio/analyze",
+        json={"risk_tolerance": "low", "lookback_days": 90, "portfolio_data": rows},
+    )
 
     assert response.status_code == 200
     payload = response.get_json()
@@ -143,6 +141,8 @@ def test_quote_endpoint_returns_price(monkeypatch) -> None:
         "price": 123.45,
         "previousClose": None,
         "changePercent": None,
+        "week52High": None,
+        "week52Low": None,
     }
 
 
@@ -279,3 +279,13 @@ def test_cors_preflight_returns_204() -> None:
 def test_unknown_route_returns_404() -> None:
     """Undefined routes should return 404."""
     assert app_module.app.test_client().get("/api/nope").status_code == 404
+
+
+def test_quote_endpoint_returns_52_week_range(monkeypatch) -> None:
+    """Alert rules need the 52-week high and low from the chart metadata."""
+    meta = {"regularMarketPrice": 100, "fiftyTwoWeekHigh": 120.5, "fiftyTwoWeekLow": 80.25}
+    monkeypatch.setattr(app_module, "urlopen", lambda req, timeout=6: _FakeResponse({"chart": {"result": [{"meta": meta}]}}))
+
+    body = app_module.app.test_client().get("/api/quote?symbol=x").get_json()
+
+    assert (body["week52High"], body["week52Low"]) == (120.5, 80.25)

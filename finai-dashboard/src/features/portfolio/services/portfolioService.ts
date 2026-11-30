@@ -50,23 +50,36 @@ export const ACCOUNT_DEFINITIONS: AccountBase[] = [
   },
 ]
 
+/** Room can't be calculated until the user tells us this; the string says what to add. */
+type MissingInfo = { missing: string }
+
 /**
  * Contribution history from the profile; until it's filled in, assume what was paid for the
- * holdings in the account is what was contributed.
+ * holdings in the account is what was contributed. Room that depends on details the user
+ * hasn't entered (age, income, year opened) is reported as missing instead of guessed.
  */
-function roomFor(type: AccountType, profile: UserProfile, year: number, costBasis: number): RoomResult | null {
-  const age = profile.age ?? 0
+function roomFor(type: AccountType, profile: UserProfile, year: number, costBasis: number): RoomResult | MissingInfo | null {
+  const age = profile.age
   if (type === 'TFSA') {
+    if (!age && profile.tfsaContributions === undefined) {
+      return { missing: 'Add your age in your investor profile to calculate your TFSA room.' }
+    }
     return calculateTfsaRoom({
-      age,
+      age: age ?? 0,
       year,
       totalContributions: profile.tfsaContributions ?? costBasis,
       withdrawalsBeforeThisYear: profile.tfsaWithdrawals ?? 0,
     })
   }
   if (type === 'FHSA') {
+    if (!profile.fhsaYearOpened && costBasis > 0) {
+      return { missing: 'Add the year you opened your FHSA in your investor profile to calculate your room.' }
+    }
+    if (!profile.fhsaYearOpened && !age) {
+      return { missing: 'Not opened yet. Add your age and home-buying goal in your investor profile to plan an FHSA.' }
+    }
     return calculateFhsaRoom({
-      age,
+      age: age ?? 0,
       year,
       yearOpened: profile.fhsaYearOpened,
       contributionsBeforeThisYear: profile.fhsaContributionsBeforeThisYear ?? costBasis,
@@ -74,6 +87,9 @@ function roomFor(type: AccountType, profile: UserProfile, year: number, costBasi
     })
   }
   if (type === 'RRSP') {
+    if (!profile.annualIncome && profile.rrspDeductionLimit === undefined) {
+      return { missing: 'Add your income or the RRSP deduction limit from your Notice of Assessment to calculate your room.' }
+    }
     return calculateRrspRoom({
       year,
       annualIncome: profile.annualIncome ?? 0,
@@ -123,6 +139,17 @@ export function buildAccounts(profile: UserProfile, positions: Position[] = [], 
     const room = roomFor(def.type, profile, year, cost)
     if (!room) {
       return { ...base, contributionRoom: 0, contributionUsed: 0, contributionLimit: 0, status: 'normal' as const }
+    }
+    if ('missing' in room) {
+      return {
+        ...base,
+        contributionRoom: 0,
+        contributionUsed: 0,
+        contributionLimit: 0,
+        contributionNote: room.missing,
+        roomUnknown: true,
+        status: 'normal' as const,
+      }
     }
     return {
       ...base,
@@ -188,10 +215,10 @@ function calculateHealthScore(
   else if (utilizationPercent > 40) score += 10
 
   // Bonus for diversification
-  if (accounts.length >= 3) score += 10
+  if (accounts.filter((acc) => acc.balance > 0).length >= 3) score += 10
 
   // Bonus for positive overall returns
-  const avgGainPercent = accounts.reduce((sum, acc) => sum + acc.gainPercent, 0) / accounts.length
+  const avgGainPercent = accounts.length > 0 ? accounts.reduce((sum, acc) => sum + acc.gainPercent, 0) / accounts.length : 0
   if (avgGainPercent > 20) score += 5
 
   return Math.min(score, 100)
@@ -362,7 +389,7 @@ export function generateInsights(accounts: Account[], profile: UserProfile): Por
   // Check non-registered exposure
   const personal = accounts.find((acc) => acc.type === 'PERSONAL')
   const totalValue = accounts.reduce((sum, acc) => sum + acc.balance, 0)
-  if (personal && personal.balance / totalValue > 0.4 && totalRoom > 10000) {
+  if (personal && totalValue > 0 && personal.balance / totalValue > 0.4 && totalRoom > 10000) {
     insights.push({
       type: 'friction',
       title: 'High Taxable Account Exposure',
@@ -394,9 +421,10 @@ export function generateInsights(accounts: Account[], profile: UserProfile): Por
   }
 
   // Check positive balance across all accounts
-  const allPositive = accounts.every((acc) => acc.gain > 0)
+  const funded = accounts.filter((acc) => acc.balance > 0)
+  const allPositive = funded.length > 0 && funded.every((acc) => acc.gain > 0)
   if (allPositive) {
-    const avgGain = accounts.reduce((sum, acc) => sum + acc.gainPercent, 0) / accounts.length
+    const avgGain = funded.reduce((sum, acc) => sum + acc.gainPercent, 0) / funded.length
     insights.push({
       type: 'opportunity',
       title: 'Strong Portfolio Performance',

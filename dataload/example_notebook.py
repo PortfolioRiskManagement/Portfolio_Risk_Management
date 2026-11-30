@@ -1,10 +1,16 @@
+import sys
+
 from data_loader import PortfolioLoader
 from portfolio_analyzer import PortfolioAnalyzer
 
 # ============================================================
 # LOAD DATA
 # ============================================================
-df = PortfolioLoader.create_mock_portfolio()
+# Usage: python example_notebook.py my_portfolio.csv
+# The CSV needs Ticker and Weight columns (weights summing to 1).
+if len(sys.argv) < 2:
+    sys.exit("Usage: python example_notebook.py <portfolio.csv>")
+df = PortfolioLoader.from_csv(sys.argv[1])
 
 # ============================================================
 # RUN ANALYZER

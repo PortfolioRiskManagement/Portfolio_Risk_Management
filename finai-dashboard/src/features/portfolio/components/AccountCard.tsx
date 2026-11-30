@@ -29,9 +29,9 @@ export default function AccountCard({ account, holdings = [] }: Props) {
   const statusBadge = STATUS_BADGES[account.status] ?? STATUS_BADGES.normal
   const style = ACCOUNT_STYLES[account.type] ?? ACCOUNT_STYLES.PERSONAL
   // Non-registered accounts have no contribution limit, so there is no room to track.
-  const hasContributionLimit = account.type !== 'PERSONAL'
+  const hasContributionLimit = account.type !== 'PERSONAL' && !account.roomUnknown
   const isOver = account.contributionRoom < 0
-  const contributionPercent = hasContributionLimit ? (account.contributionUsed / account.contributionLimit) * 100 : 0
+  const contributionPercent = hasContributionLimit && account.contributionLimit > 0 ? (account.contributionUsed / account.contributionLimit) * 100 : 0
   const isUp = account.gain >= 0
 
   return (
@@ -89,6 +89,14 @@ export default function AccountCard({ account, holdings = [] }: Props) {
             {account.contributionNote && (
               <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">{account.contributionNote}</p>
             )}
+          </>
+        ) : account.roomUnknown ? (
+          <>
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium text-zinc-700 dark:text-zinc-300">Contribution room</span>
+              <span className="text-zinc-500 dark:text-zinc-400">Needs your details</span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">{account.contributionNote}</p>
           </>
         ) : (
           <div className="flex items-center justify-between text-sm">

@@ -241,6 +241,33 @@ export function BrandMark({ size = 'md' }: { size?: 'md' | 'lg' }) {
   );
 }
 
+/** Friendly placeholder for when there's no real data yet. Points to what will fill it. */
+export function EmptyState({
+  icon,
+  title,
+  body,
+  children,
+  loading = false,
+}: {
+  icon: IconName;
+  title: string;
+  body: string;
+  children?: ReactNode;
+  loading?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 12, gap: 10 }}>
+      <LinearGradient colors={brand.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.emptyIcon}>
+        {loading ? <ActivityIndicator color="#fff" /> : <Ionicons name={icon} size={26} color="#fff" />}
+      </LinearGradient>
+      <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{title}</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 300 }}>{body}</Text>
+      {children ? <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 8 }}>{children}</View> : null}
+    </View>
+  );
+}
+
 export function Divider() {
   const { colors } = useTheme();
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} />;
@@ -278,6 +305,13 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  emptyIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     flexDirection: 'row',

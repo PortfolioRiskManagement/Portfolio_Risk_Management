@@ -1,29 +1,44 @@
-type Props = {
-	report: any
-}
+import Card from "../../../components/ui/Card"
+import type { PortfolioReport } from "../types"
 
-export default function RiskConcentrationCard({ report }: Props) {
-	const conc = report.risk_concentration
+export default function RiskConcentrationCard({ report }: { report: PortfolioReport }) {
+  const rows = Object.entries(report.risk_concentration.full_distribution)
+    .map(([ticker, risk]) => ({ ticker, risk, weight: (report.weights[ticker] ?? 0) * 100 }))
+    .sort((a, b) => b.risk - a.risk)
+  const scale = Math.max(100, ...rows.map((r) => Math.max(r.risk, r.weight)))
 
-	return (
-		<div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-			<h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">Risk Contributors</h3>
-			<div className="space-y-3">
-				{conc.top_contributors.map((item: any, idx: number) => (
-					<div key={idx}>
-						<div className="flex justify-between mb-1">
-							<span className="text-sm text-zinc-950 dark:text-white">{item.ticker}</span>
-							<span className="text-xs font-bold text-zinc-600 dark:text-zinc-300">{item.risk_contribution_pct.toFixed(1)}%</span>
-						</div>
-						<div className="h-1 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700/50">
-							<div
-								className="h-full bg-gradient-to-r from-orange-500 to-red-500 rounded-full"
-								style={{ width: `${item.risk_contribution_pct}%` }}
-							/>
-						</div>
-					</div>
-				))}
-			</div>
-		</div>
-	)
+  return (
+    <Card title="Where your risk comes from">
+      <p className="mb-4 text-xs text-zinc-500 dark:text-zinc-400">
+        Share of the portfolio's ups and downs from each holding, next to its share of your money.
+        Negative means it cushions the rest.
+      </p>
+      <ul className="space-y-3">
+        {rows.map((row) => (
+          <li key={row.ticker}>
+            <div className="mb-1 flex justify-between text-sm">
+              <span className="font-medium text-zinc-900 dark:text-zinc-100">{row.ticker}</span>
+              <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
+                <span className={`font-semibold ${row.risk < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-950 dark:text-white"}`}>
+                  {row.risk.toFixed(1)}% risk
+                </span>{" "}
+                · {row.weight.toFixed(1)}% money
+              </span>
+            </div>
+            <div className="space-y-1">
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/[0.06]">
+                <div
+                  className={`h-full rounded-full ${row.risk < 0 ? "bg-emerald-500" : "bg-gradient-to-r from-amber-500 to-rose-500"}`}
+                  style={{ width: `${(Math.abs(row.risk) / scale) * 100}%` }}
+                />
+              </div>
+              <div className="h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-white/[0.06]">
+                <div className="h-full rounded-full bg-indigo-400/70" style={{ width: `${(row.weight / scale) * 100}%` }} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
 }

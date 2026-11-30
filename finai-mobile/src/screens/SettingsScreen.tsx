@@ -19,7 +19,7 @@ const THEMES: { value: ThemePreference; label: string; icon: IconName }[] = [
 export default function SettingsScreen({ navigation }: TabProps<'Settings'>) {
   const { colors, preference, setPreference } = useTheme();
   const { user, signOut } = useAuth();
-  const { resetHoldings } = useStore();
+  const { manualHoldings, clearManualHoldings } = useStore();
   const name = displayName(user);
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(name);
@@ -43,11 +43,15 @@ export default function SettingsScreen({ navigation }: TabProps<'Settings'>) {
     ]);
   }
 
-  function confirmReset() {
-    Alert.alert('Reset sample holdings?', 'This replaces your holdings on this device with the original sample portfolio.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Reset', style: 'destructive', onPress: resetHoldings },
-    ]);
+  function confirmClear() {
+    Alert.alert(
+      'Clear manual holdings?',
+      `This deletes the ${manualHoldings.length} ${manualHoldings.length === 1 ? 'holding' : 'holdings'} you added on this device. Linked brokerage accounts aren’t affected.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Clear', style: 'destructive', onPress: clearManualHoldings },
+      ],
+    );
   }
 
   return (
@@ -135,12 +139,16 @@ export default function SettingsScreen({ navigation }: TabProps<'Settings'>) {
             </View>
           </View>
         ))}
-        <Divider />
-        <Pressable onPress={confirmReset} style={styles.row}>
-          <Ionicons name="refresh-outline" size={20} color={colors.textMuted} />
-          <Text style={{ flex: 1, color: colors.text, fontSize: 15 }}>Reset sample holdings</Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
-        </Pressable>
+        {manualHoldings.length > 0 && (
+          <>
+            <Divider />
+            <Pressable onPress={confirmClear} style={styles.row}>
+              <Ionicons name="trash-outline" size={20} color={colors.negative} />
+              <Text style={{ flex: 1, color: colors.negative, fontSize: 15 }}>Clear manual holdings</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 15 }}>{manualHoldings.length}</Text>
+            </Pressable>
+          </>
+        )}
       </Card>
 
       <OutlineButton title="Sign out" icon="log-out-outline" tone="negative" onPress={confirmSignOut} />

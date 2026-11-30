@@ -1,26 +1,35 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Badge, Body, Card, CardHeader, Divider, Heading, IconTile, Label, Screen, ScoreBar, type IconName, type Tone } from '../components/ui';
-import { SAMPLE_ACCOUNTS, type Account } from '../data/sample';
-import { useStore } from '../lib/store';
-import { money, percent, signedMoney } from '../lib/format';
+import { Badge, Body, Card, CardHeader, Divider, EmptyState, GradientButton, Heading, IconTile, Label, OutlineButton, Screen, type IconName } from '../components/ui';
+import { money, percent, safePct, share, signedMoney, timeAgo } from '../lib/format';
+import { TYPE_META, type Position } from '../lib/metrics';
+import { deriveAccounts, usePortfolio } from '../lib/portfolio';
 import { brand, useTheme } from '../lib/theme';
+import type { Account } from '../lib/types';
 import type { AppScreenProps, TabProps } from '../navigation/types';
 
-export const ACCOUNT_META: Record<Account['type'], { icon: IconName; color: string; short: string }> = {
-  RRSP: { icon: 'business-outline', color: brand.blue, short: 'RRSP' },
-  TFSA: { icon: 'trending-up', color: brand.emerald, short: 'TFSA' },
-  FHSA: { icon: 'home-outline', color: brand.purple, short: 'FHSA' },
-  PERSONAL: { icon: 'briefcase-outline', color: brand.indigo, short: 'Personal' },
-  CASH: { icon: 'wallet-outline', color: brand.emerald, short: 'Cash' },
+export const ACCOUNT_META: Record<Account['type'], { icon: IconName; color: string; short: string; label: string }> = {
+  RRSP: { icon: 'business-outline', color: brand.blue, short: 'RRSP', label: 'Registered Retirement Savings Plan' },
+  TFSA: { icon: 'trending-up', color: brand.emerald, short: 'TFSA', label: 'Tax-Free Savings Account' },
+  FHSA: { icon: 'home-outline', color: brand.purple, short: 'FHSA', label: 'First Home Savings Account' },
+  PERSONAL: { icon: 'briefcase-outline', color: brand.indigo, short: 'Personal', label: 'Non-registered investment account' },
+  CASH: { icon: 'wallet-outline', color: brand.emerald, short: 'Cash', label: 'Cash and deposit account' },
+  UNKNOWN: { icon: 'help-circle-outline', color: '#71717a', short: 'Other', label: 'Linked account (type not reported)' },
+  MANUAL: { icon: 'create-outline', color: brand.amber, short: 'Manual', label: 'Holdings you added' },
 };
 
-export const STATUS: Record<Account['status'], { text: string; tone: Tone | 'neutral' }> = {
-  optimized: { text: 'Optimized', tone: 'positive' },
-  underused: { text: 'Underused', tone: 'warning' },
-  overused: { text: 'Over limit', tone: 'negative' },
-  normal: { text: 'On track', tone: 'neutral' },
+/** General, well-known tax treatment for each Canadian account type (educational, not account-specific). */
+const TAX_NOTES: Partial<Record<Account['type'], string>> = {
+  RRSP: 'Contributions are tax-deductible. Growth is tax-deferred until withdrawal.',
+  TFSA: 'No tax on growth or withdrawals.',
+  FHSA: 'Contributions are tax-deductible and qualifying withdrawals for a first home are tax-free.',
+  PERSONAL: 'Non-registered: capital gains, dividends and interest are taxable.',
+  CASH: 'Interest earned is taxable income.',
 };
+
+const REGISTERED: Account['type'][] = ['RRSP', 'TFSA', 'FHSA'];
+const NON_REGISTERED: Account['type'][] = ['PERSONAL', 'CASH'];
 
 function AccountIcon({ type }: { type: Account['type'] }) {
   const meta = ACCOUNT_META[type];
@@ -31,82 +40,80 @@ function AccountIcon({ type }: { type: Account['type'] }) {
   );
 }
 
-function ContributionRoom({ account }: { account: Account }) {
-  const { colors } = useTheme();
-  if (account.contributionLimit <= 0) {
-    return (
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.textMuted, fontSize: 13 }}>Contribution room</Text>
-        <Text style={{ color: colors.textMuted, fontSize: 13 }}>No annual limit</Text>
-      </View>
-    );
-  }
-  const used = (account.contributionUsed / account.contributionLimit) * 100;
-  return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.textMuted, fontSize: 13 }}>Contribution room</Text>
-        <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>{money(account.contributionRoom)} left</Text>
-      </View>
-      <ScoreBar value={used} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.textSubtle, fontSize: 12 }}>{money(account.contributionUsed)} used</Text>
-        <Text style={{ color: colors.textSubtle, fontSize: 12 }}>{money(account.contributionLimit)} limit</Text>
-      </View>
-    </View>
-  );
+/** All-time gain for an account's positions, when every one of them has a known cost. */
+function accountGain(positions: Position[]) {
+  if (!positions.length || positions.some((p) => p.gain == null || p.cost == null)) return null;
+  const gain = positions.reduce((sum, p) => sum + (p.gain ?? 0), 0);
+  const cost = positions.reduce((sum, p) => sum + (p.cost ?? 0), 0);
+  const pct = safePct(gain, cost);
+  return pct == null ? null : { gain, pct };
+}
+
+function SourceBadge({ account }: { account: Account }) {
+  return account.source === 'snaptrade' ? <Badge text="Synced" tone="positive" /> : <Badge text="Manual" tone="neutral" />;
 }
 
 export default function PortfolioScreen({ navigation }: TabProps<'Portfolio'>) {
   const { colors } = useTheme();
-  const { liveAccounts, liveAccountValue } = useStore();
-  const accounts: Account[] = liveAccounts.length > 0
-    ? liveAccounts.map((account, index) => ({
-        id: account.id,
-        type: account.type === 'UNKNOWN' ? 'PERSONAL' : account.type,
-        name: account.name,
-        purpose: account.type === 'CASH' ? 'Cash and deposit account' : 'Investment account',
-        balance: account.balance,
-        gain: 0,
-        gainPercent: 0,
-        contributionRoom: 0,
-        contributionUsed: 0,
-        contributionLimit: 0,
-        taxBenefit: account.type === 'PERSONAL' ? 'Capital gains are taxable.' : 'Tax treatment is determined by the account category.',
-        status: 'normal',
-        recommendedAction: 'View account details for the latest SnapTrade balance.',
-      }))
-    : SAMPLE_ACCOUNTS;
-  const visibleAccounts = liveAccounts.length > 0 ? accounts.filter((account) => account.balance > 0) : accounts;
-  const total = liveAccountValue ?? visibleAccounts.reduce((sum, a) => sum + a.balance, 0);
-  const totalGain = liveAccounts.length > 0 ? 0 : SAMPLE_ACCOUNTS.reduce((sum, a) => sum + a.gain, 0);
-  const registered = visibleAccounts.filter((a) => ['RRSP', 'TFSA', 'FHSA'].includes(a.type)).reduce((sum, a) => sum + a.balance, 0);
-  const registeredPct = total > 0 ? (registered / total) * 100 : 0;
+  const p = usePortfolio();
+  const accounts = useMemo(() => deriveAccounts(p.m.positions, p.liveAccounts), [p.m.positions, p.liveAccounts]);
+  const byId = useMemo(() => new Map(p.m.positions.map((pos) => [pos.id, pos])), [p.m.positions]);
+  const total = accounts.reduce((sum, a) => sum + a.balance, 0);
+  const sum = (types: Account['type'][]) => accounts.filter((a) => types.includes(a.type)).reduce((s, a) => s + a.balance, 0);
+  const registered = sum(REGISTERED);
+  const nonRegistered = sum(NON_REGISTERED);
+  const unclassified = total - registered - nonRegistered;
+  const registeredPct = safePct(registered, total);
+
+  if (!accounts.length) {
+    return (
+      <Screen onRefresh={p.refresh} refreshing={p.liveLoading && !p.initialLoading}>
+        <View style={{ gap: 4 }}>
+          <Heading size="xl">Your accounts</Heading>
+          <Body>Balances and tax treatment in one place.</Body>
+        </View>
+        <Card style={{ paddingVertical: 28 }}>
+          {p.initialLoading ? (
+            <EmptyState loading icon="sync-outline" title="Looking for your accounts" body="Checking your linked brokerage for balances." />
+          ) : (
+            <EmptyState
+              icon="business-outline"
+              title="No accounts yet"
+              body="Link a brokerage to see your RRSP, TFSA, FHSA and other accounts here, or add holdings yourself and they’ll be grouped by platform."
+            >
+              <GradientButton title="Connect an account" icon="link-outline" onPress={() => navigation.navigate('Connections')} />
+              <OutlineButton title="Add a holding" icon="add" onPress={() => navigation.navigate('AddHolding')} />
+            </EmptyState>
+          )}
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
-    <Screen>
+    <Screen onRefresh={p.refresh} refreshing={p.liveLoading && !p.initialLoading}>
       <View style={{ gap: 4 }}>
         <Heading size="xl">Your accounts</Heading>
-        <Body>Balances, contribution room and tax treatment in one place.</Body>
+        <Body>
+          {p.lastSyncAt ? `Brokerage synced ${timeAgo(p.lastSyncAt)}.` : 'Balances and tax treatment in one place.'}
+        </Body>
       </View>
 
       <Card>
         <Label>Total portfolio</Label>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 6 }}>
-          <Text style={{ color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -1 }}>{money(total)}</Text>
-          <Text style={{ color: colors.positive, fontWeight: '700' }}>{signedMoney(totalGain)}</Text>
-        </View>
+        <Text style={{ color: colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -1, marginTop: 6 }}>{money(total)}</Text>
         <View style={{ flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', gap: 2, marginTop: 16, marginBottom: 10 }}>
-          {visibleAccounts.map((a) => (
+          {accounts.map((a) => (
             <View key={a.id} style={{ flex: a.balance, backgroundColor: ACCOUNT_META[a.type].color }} />
           ))}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-          {visibleAccounts.map((a) => (
+          {accounts.map((a) => (
             <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: ACCOUNT_META[a.type].color }} />
               <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                {ACCOUNT_META[a.type].short} <Text style={{ color: colors.text, fontWeight: '700' }}>{((a.balance / total) * 100).toFixed(0)}%</Text>
+                {a.source === 'manual' ? a.name : ACCOUNT_META[a.type].short}{' '}
+                <Text style={{ color: colors.text, fontWeight: '700' }}>{share(safePct(a.balance, total) ?? NaN)}</Text>
               </Text>
             </View>
           ))}
@@ -121,62 +128,79 @@ export default function PortfolioScreen({ navigation }: TabProps<'Portfolio'>) {
           </View>
           <View style={{ alignItems: 'center' }}>
             <Text style={{ color: colors.textMuted, fontSize: 13 }}>Tax-sheltered</Text>
-            <Text style={{ color: colors.positive, fontWeight: '700', fontSize: 16, marginTop: 2 }}>{registeredPct.toFixed(0)}%</Text>
+            <Text style={{ color: colors.positive, fontWeight: '700', fontSize: 16, marginTop: 2 }}>{share(registeredPct ?? NaN)}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ color: colors.textMuted, fontSize: 13 }}>Non-registered</Text>
-            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginTop: 2 }}>{money(total - registered)}</Text>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16, marginTop: 2 }}>{money(nonRegistered)}</Text>
           </View>
         </View>
+        {unclassified > 0.5 && (
+          <Text style={{ color: colors.textSubtle, fontSize: 12, marginTop: 12 }}>
+            {money(unclassified)} isn’t classified (manual holdings or accounts whose type wasn’t reported).
+          </Text>
+        )}
       </Card>
 
-      {visibleAccounts.map((account) => (
-        <Pressable key={account.id} onPress={() => navigation.navigate('AccountDetail', { id: account.id })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
-          <Card>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              <AccountIcon type={account.type} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>{account.name}</Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>{account.purpose}</Text>
+      {accounts.map((account) => {
+        const gain = accountGain(account.holdingIds.map((id) => byId.get(id)).filter((x): x is Position => !!x));
+        return (
+          <Pressable key={account.id} onPress={() => navigation.navigate('AccountDetail', { id: account.id })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+            <Card>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                <AccountIcon type={account.type} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>{account.name}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>{ACCOUNT_META[account.type].label}</Text>
+                </View>
+                <SourceBadge account={account} />
               </View>
-              <Badge text={STATUS[account.status].text} tone={STATUS[account.status].tone} />
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 16 }}>
-              <Text style={{ color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.6 }}>{money(account.balance)}</Text>
-              <Text style={{ color: account.gain >= 0 ? colors.positive : colors.negative, fontWeight: '700', fontSize: 13 }}>
-                {signedMoney(account.gain)} ({percent(account.gainPercent)})
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+                <Text style={{ color: colors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.6 }}>{money(account.balance)}</Text>
+                {gain && (
+                  <Text style={{ color: gain.gain >= 0 ? colors.positive : colors.negative, fontWeight: '700', fontSize: 13 }}>
+                    {signedMoney(gain.gain)} ({percent(gain.pct)})
+                  </Text>
+                )}
+              </View>
+              <Text style={{ color: colors.textSubtle, fontSize: 12, marginTop: 6 }}>
+                {account.holdingIds.length} {account.holdingIds.length === 1 ? 'position' : 'positions'}
               </Text>
-            </View>
-            <ContributionRoom account={account} />
-          </Card>
-        </Pressable>
-      ))}
+            </Card>
+          </Pressable>
+        );
+      })}
     </Screen>
   );
 }
 
-export function AccountDetailScreen({ route }: AppScreenProps<'AccountDetail'>) {
+export function AccountDetailScreen({ route, navigation }: AppScreenProps<'AccountDetail'>) {
   const { colors } = useTheme();
-  const { liveAccounts } = useStore();
-  const live = liveAccounts.find((a) => a.id === route.params.id);
-  const account: Account | undefined = live
-    ? {
-        id: live.id,
-        type: live.type === 'UNKNOWN' ? 'PERSONAL' : live.type,
-        name: live.name,
-        purpose: live.type === 'CASH' ? 'Cash and deposit account' : 'Investment account',
-        balance: live.balance,
-        gain: 0,
-        gainPercent: 0,
-        contributionRoom: 0,
-        contributionUsed: 0,
-        contributionLimit: 0,
-        taxBenefit: 'Tax treatment is determined by the account category.',
-        status: 'normal',
-        recommendedAction: 'View the latest balance in your linked account.',
-      }
-    : SAMPLE_ACCOUNTS.find((a) => a.id === route.params.id);
-  if (!account) return null;
+  const p = usePortfolio();
+  const accounts = useMemo(() => deriveAccounts(p.m.positions, p.liveAccounts), [p.m.positions, p.liveAccounts]);
+  const account = accounts.find((a) => a.id === route.params.id);
+
+  if (!account) {
+    return (
+      <Screen edges="none">
+        <Card style={{ paddingVertical: 28 }}>
+          <EmptyState
+            icon="help-circle-outline"
+            title="Account not available"
+            body="It may have been removed or its balance is now zero. Pull to refresh on the Portfolio tab to sync again."
+          >
+            <OutlineButton title="Back" onPress={() => navigation.goBack()} />
+          </EmptyState>
+        </Card>
+      </Screen>
+    );
+  }
+
+  const positions = account.holdingIds.map((id) => p.m.positions.find((pos) => pos.id === id)).filter((x): x is Position => !!x);
+  const gain = accountGain(positions);
+  const taxNote = TAX_NOTES[account.type];
+  const positionsValue = positions.reduce((sum, pos) => sum + pos.value, 0);
+  const uninvested = account.source === 'snaptrade' ? account.balance - positionsValue : 0;
 
   return (
     <Screen edges="none">
@@ -184,38 +208,66 @@ export function AccountDetailScreen({ route }: AppScreenProps<'AccountDetail'>) 
         <AccountIcon type={account.type} />
         <View style={{ flex: 1 }}>
           <Heading size="md">{account.name}</Heading>
-          <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 2 }}>{account.purpose}</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 2 }}>{ACCOUNT_META[account.type].label}</Text>
         </View>
+        <SourceBadge account={account} />
       </View>
 
       <Card>
         <Label>Balance</Label>
         <Text style={{ color: colors.text, fontSize: 34, fontWeight: '800', letterSpacing: -1, marginTop: 6 }}>{money(account.balance)}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
-          <Badge text={percent(account.gainPercent)} tone={account.gain >= 0 ? 'positive' : 'negative'} />
-          <Text style={{ color: colors.textMuted }}>{signedMoney(account.gain)} all time</Text>
-        </View>
+        {gain ? (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
+            <Badge text={percent(gain.pct)} tone={gain.gain >= 0 ? 'positive' : 'negative'} />
+            <Text style={{ color: colors.textMuted }}>{signedMoney(gain.gain)} all time</Text>
+          </View>
+        ) : null}
+        {account.source === 'snaptrade' && p.lastSyncAt ? (
+          <Text style={{ color: colors.textSubtle, fontSize: 12, marginTop: 8 }}>From your brokerage · synced {timeAgo(p.lastSyncAt)}</Text>
+        ) : null}
       </Card>
 
-      <Card>
-        <ContributionRoom account={account} />
+      <Card style={{ paddingVertical: positions.length ? 4 : 18 }}>
+        {positions.length === 0 && uninvested <= 0.5 ? (
+          <Body style={{ textAlign: 'center' }}>No positions reported for this account.</Body>
+        ) : null}
+        {positions.map((pos, i) => (
+          <View key={pos.id}>
+            {i > 0 && <Divider />}
+            <Pressable
+              onPress={() => navigation.navigate('HoldingDetail', { id: pos.id })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}
+            >
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TYPE_META[pos.type].color }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }}>{pos.symbol}</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 13 }} numberOfLines={1}>{pos.name}</Text>
+              </View>
+              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15, fontVariant: ['tabular-nums'] }}>{money(pos.value)}</Text>
+            </Pressable>
+          </View>
+        ))}
+        {uninvested > 0.5 && (
+          <>
+            {positions.length > 0 && <Divider />}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TYPE_META.cash.color }} />
+              <Text style={{ flex: 1, color: colors.textMuted, fontSize: 15 }}>Cash and other balance</Text>
+              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15, fontVariant: ['tabular-nums'] }}>{money(uninvested)}</Text>
+            </View>
+          </>
+        )}
       </Card>
 
-      <Card>
-        <CardHeader title="Tax advantage" />
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <IconTile name="shield-checkmark-outline" />
-          <Body muted={false} style={{ flex: 1 }}>{account.taxBenefit}</Body>
-        </View>
-      </Card>
-
-      <Card style={{ borderColor: `${colors.positive}55` }}>
-        <CardHeader title="Recommended action" />
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <IconTile name="bulb-outline" tone="positive" />
-          <Body muted={false} style={{ flex: 1 }}>{account.recommendedAction}</Body>
-        </View>
-      </Card>
+      {taxNote ? (
+        <Card>
+          <CardHeader title="Tax treatment" />
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <IconTile name="shield-checkmark-outline" />
+            <Body muted={false} style={{ flex: 1 }}>{taxNote}</Body>
+          </View>
+        </Card>
+      ) : null}
     </Screen>
   );
 }

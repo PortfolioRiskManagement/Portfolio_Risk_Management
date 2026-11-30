@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import PageShell from "../../../components/layout/PageShell"
+import Card from "../../../components/ui/Card"
+import Icon from "../../../components/ui/Icon"
+import EmptyPortfolio from "../../../components/ui/EmptyPortfolio"
 import RiskProfileCard from "../components/RiskProfileCard"
 import DiversificationCard from "../components/DiversificationCard"
 import CorrelationCard from "../components/CorrelationCard"
@@ -10,368 +13,499 @@ import ComparisonView from "../components/ComparisonView"
 import PortfolioPieChart from "../components/PortfolioPieChart"
 import { useHoldings } from "../../portfolio/hooks/useHoldings"
 import { fetchQuote } from "../../portfolio/hooks/useLivePrice"
+import { loadProfile } from "../../portfolio/hooks/usePortfolio"
+import {
+  AnalysisError,
+  LOOKBACK_OPTIONS,
+  RISK_OPTIONS,
+  analyzePortfolio,
+  buildInsights,
+  buildPositions,
+  toRiskLevel,
+} from "../services/advisorService"
+import type { AnalysisPosition, PortfolioReport, RiskLevel } from "../types"
 
-type PortfolioReport = {
-    assets: string[]
-    portfolio_risk_classification: string
-    risk_alignment: {
-        status: string
-        user_risk_tolerance: string
-        portfolio_risk_classification: string
-    }
-    volatility: number
-    max_drawdown: number
-    sharpe_ratio: number
-    individual_volatility: Record<string, number>
-    diversification: {
-        diversification_score: number
-        effective_number_of_assets: number
-        actual_number_of_assets: number
-    }
-    correlation_analysis: {
-        average_pairwise_correlation: number
-        assessment: string
-    }
-    risk_concentration: {
-        top_contributors: Array<{ ticker: string; risk_contribution_pct: number }>
-        full_distribution: Record<string, number>
-    }
-    pca_clustering: {
-        explained_variance: number[]
-        asset_loadings: Record<string, Record<string, number>>
-        clusters: Record<string, string[]>
-    }
+type Tab = "overview" | "details" | "ai" | "whatif"
+const TABS: { id: Tab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "details", label: "Risk details" },
+  { id: "ai", label: "AI patterns" },
+  { id: "whatif", label: "What-if" },
+]
+
+const SETTINGS_KEY = "finai_advisor_settings_v1"
+
+type Settings = { riskTolerance: RiskLevel; lookbackDays: number }
+
+function loadSettings(): Settings {
+  const fromProfile = toRiskLevel(loadProfile().riskTolerance) ?? "medium"
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") as Partial<Settings>
+    const risk = RISK_OPTIONS.some((o) => o.value === saved.riskTolerance) ? saved.riskTolerance! : fromProfile
+    const days = LOOKBACK_OPTIONS.some((o) => o.days === saved.lookbackDays) ? saved.lookbackDays! : 730
+    return { riskTolerance: risk, lookbackDays: days }
+  } catch {
+    return { riskTolerance: fromProfile, lookbackDays: 730 }
+  }
 }
 
-type PortfolioItem = {
-    Ticker: string
-    Shares: number
-    Price?: number
+type AnalysisState =
+  | { status: "idle" }
+  | { status: "loading"; previous: PortfolioReport | null }
+  | { status: "done"; report: PortfolioReport }
+  | { status: "error"; error: AnalysisError | Error; previous: PortfolioReport | null }
+
+/** Runs the analyzer, cancelling any request that's still in flight when a new one starts. */
+function useAnalysis() {
+  const [state, setState] = useState<AnalysisState>({ status: "idle" })
+  const controllerRef = useRef<AbortController | null>(null)
+
+  const run = useCallback(async (positions: AnalysisPosition[], settings: Settings) => {
+    controllerRef.current?.abort()
+    const controller = new AbortController()
+    controllerRef.current = controller
+    setState((prev) => ({
+      status: "loading",
+      previous: prev.status === "done" ? prev.report : prev.status === "loading" || prev.status === "error" ? prev.previous : null,
+    }))
+    try {
+      const report = await analyzePortfolio({ positions, ...settings }, controller.signal)
+      if (!controller.signal.aborted) setState({ status: "done", report })
+    } catch (err) {
+      if (controller.signal.aborted) return
+      setState((prev) => ({
+        status: "error",
+        error: err instanceof Error ? err : new Error("Analysis failed"),
+        previous: prev.status === "loading" ? prev.previous : null,
+      }))
+    }
+  }, [])
+
+  const reset = useCallback(() => {
+    controllerRef.current?.abort()
+    setState({ status: "idle" })
+  }, [])
+
+  useEffect(() => () => controllerRef.current?.abort(), [])
+
+  const report = state.status === "done" ? state.report : state.status === "idle" ? null : state.previous
+  return { state, report, run, reset }
+}
+
+const money = (v: number) => `$${v.toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+const pct = (v: number | null, digits = 1) => (v === null ? "—" : `${(v * 100).toFixed(digits)}%`)
+
+function StatTile({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: string }) {
+  return (
+    <Card>
+      <div className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">{label}</div>
+      <div className={`mt-2 text-2xl font-bold tracking-tight tabular-nums ${tone ?? "text-zinc-950 dark:text-white"}`}>{value}</div>
+      <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{hint}</div>
+    </Card>
+  )
+}
+
+const RISK_TONE: Record<RiskLevel, string> = {
+  low: "text-emerald-600 dark:text-emerald-400",
+  medium: "text-amber-600 dark:text-amber-400",
+  high: "text-rose-600 dark:text-rose-400",
 }
 
 export default function AdvisorPage() {
-    const [report, setReport] = useState<PortfolioReport | null>(null)
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
-    const [riskTolerance, setRiskTolerance] = useState("medium")
-    const [lookbackDays, setLookbackDays] = useState(504)
-    const [activeTab, setActiveTab] = useState<"overview" | "details" | "sampling" | "ml">("overview")
-    const [originalReport, setOriginalReport] = useState<PortfolioReport | null>(null)
-    const [showComparison, setShowComparison] = useState(false)
+  const { holdings, ready } = useHoldings()
+  const [settings, setSettings] = useState<Settings>(loadSettings)
+  const [tab, setTab] = useState<Tab>("overview")
 
-    // Sampling state: starts as the user's holdings; edits here are what-ifs only
-    const { holdings: userHoldings } = useHoldings()
-    // Live-value weights of the user's holdings, reused when re-analyzing with new settings
-    const holdingsWeightsRef = useRef<{ Ticker: string; Weight: number }[] | undefined>(undefined)
-    const [portfolio, setPortfolio] = useState<PortfolioItem[]>(() =>
-        userHoldings.map(h => ({ Ticker: h.symbol, Shares: h.quantity, Price: h.entry }))
-    )
-    const [newTicker, setNewTicker] = useState("")
-    const [newShares, setNewShares] = useState(10)
-    const [newPrice, setNewPrice] = useState(100)
+  // Quotes for holdings that don't come with a brokerage value; fetched once per set of holdings
+  const holdingsKey = holdings.map((h) => `${h.symbol}:${h.quantity}:${h.source ?? "manual"}`).join("|")
+  const [quotes, setQuotes] = useState<Record<string, number | null> | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    setQuotes(null)
+    const symbols = [...new Set(holdings.filter((h) => h.source !== "live").map((h) => h.symbol.toUpperCase()))]
+    Promise.all(symbols.map(async (s) => [s, await fetchQuote(s)] as const)).then((entries) => {
+      if (!cancelled) setQuotes(Object.fromEntries(entries))
+    })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only when positions change
+  }, [holdingsKey])
 
-    const fetchAnalysis = async (portfolioData?: any) => {
-        setLoading(true)
-        setError(null)
-        try {
-            const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001"
-            const response = await fetch(`${apiUrl}/api/portfolio/analyze`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    risk_tolerance: riskTolerance,
-                    lookback_days: lookbackDays,
-                    portfolio_data: portfolioData,
-                }),
-            })
+  const positions = useMemo(() => (quotes ? buildPositions(holdings, quotes) : []), [holdings, quotes])
+  const totalValue = positions.reduce((sum, p) => sum + p.value, 0)
 
-            if (!response.ok) {
-                const errorData = await response.json()
-                throw new Error(errorData.error || `Server error: ${response.status}`)
-            }
+  const main = useAnalysis()
+  const whatIf = useAnalysis()
+  const excludedSymbols = new Set(main.report?.data_quality.excluded.map((e) => e.ticker) ?? [])
+  const unpriced = positions.filter((p) => p.priceSource === "entry" && !excludedSymbols.has(p.symbol)).map((p) => p.symbol)
 
-            const data = await response.json()
-            setReport(data.data)
-        } catch (err) {
-            console.error("Error:", err)
-            setError(err instanceof Error ? err.message : "Connection failed")
-        } finally {
-            setLoading(false)
-        }
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+    } catch {
+      // ignore
     }
+  }, [settings])
 
-    const getTotalValue = () => {
-        return portfolio.reduce((sum, item) => sum + (item.Shares * (item.Price || 0)), 0)
+  // Re-analyze whenever the holdings, their prices or the settings change
+  const positionsKey = positions.map((p) => `${p.symbol}:${p.value.toFixed(2)}`).join("|")
+  useEffect(() => {
+    if (!ready || quotes === null) return
+    if (positions.length === 0) {
+      main.reset()
+      return
     }
+    main.run(positions, settings)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on content, not identity
+  }, [ready, quotes, positionsKey, settings.riskTolerance, settings.lookbackDays])
 
-    const getHoldings = () => {
-        const total = getTotalValue()
-        return portfolio.map(item => ({
-            ...item,
-            Value: item.Shares * (item.Price || 0),
-            Percentage: total > 0 ? ((item.Shares * (item.Price || 0)) / total * 100) : 0,
-        }))
+  // What-if draft: starts as the real portfolio, edits here never touch saved holdings
+  const [draft, setDraft] = useState<{ symbol: string; value: string }[]>([])
+  const [draftEdited, setDraftEdited] = useState(false)
+  useEffect(() => {
+    if (draftEdited) return
+    setDraft(positions.map((p) => ({ symbol: p.symbol, value: p.value.toFixed(2) })))
+  }, [positionsKey, draftEdited]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [newSymbol, setNewSymbol] = useState("")
+  const [newValue, setNewValue] = useState("")
+
+  const draftPositions: AnalysisPosition[] = draft
+    .map((d) => ({ symbol: d.symbol.trim().toUpperCase(), value: Number(d.value), priceSource: "manual" as const }))
+    .filter((d) => d.symbol && Number.isFinite(d.value) && d.value > 0)
+  const draftTotal = draftPositions.reduce((sum, p) => sum + p.value, 0)
+
+  const editDraft = (next: { symbol: string; value: string }[]) => {
+    setDraft(next)
+    setDraftEdited(true)
+  }
+  const addDraftRow = () => {
+    const symbol = newSymbol.trim().toUpperCase()
+    const value = Number(newValue)
+    if (!symbol || !Number.isFinite(value) || value <= 0) return
+    const existing = draft.findIndex((d) => d.symbol.toUpperCase() === symbol)
+    if (existing >= 0) {
+      editDraft(draft.map((d, i) => (i === existing ? { ...d, value: String((Number(d.value) || 0) + value) } : d)))
+    } else {
+      editDraft([...draft, { symbol, value: String(value) }])
     }
+    setNewSymbol("")
+    setNewValue("")
+  }
+  const resetDraft = () => {
+    setDraftEdited(false)
+    whatIf.reset()
+  }
 
-    const addStock = () => {
-        if (newTicker.trim() && newShares > 0 && newPrice > 0) {
-            setPortfolio([...portfolio, { Ticker: newTicker.toUpperCase(), Shares: newShares, Price: newPrice }])
-            setNewTicker("")
-            setNewShares(10)
-            setNewPrice(100)
-        }
-    }
+  const report = main.report
+  const insights = useMemo(() => (report ? buildInsights(report) : []), [report])
+  const preparing = !ready || quotes === null
+  const analyzing = main.state.status === "loading" || (preparing && (holdings.length > 0 || !ready))
+  const nothingToAnalyze = ready && quotes !== null && holdings.length > 0 && positions.length === 0
 
-    const removeStock = (index: number) => {
-        setPortfolio(portfolio.filter((_, i) => i !== index))
-    }
-
-    const updateStock = (index: number, field: keyof PortfolioItem, value: any) => {
-        setPortfolio((prev) => prev.map((item, i) => (i === index ? ({ ...item, [field]: value } as PortfolioItem) : item)))
-    }
-
-    const handleSampleAnalyze = async () => {
-        const holdings = getHoldings()
-        const normalized = holdings.map(item => ({
-            Ticker: item.Ticker,
-            Weight: item.Percentage / 100,
-        }))
-        setOriginalReport(report)
-        await fetchAnalysis(normalized)
-        setShowComparison(true)
-    }
-
-    // Analyze the user's holdings, weighted by live market value
-    useEffect(() => {
-        let cancelled = false
-        async function analyzeHoldings() {
-            const priced = await Promise.all(
-                userHoldings.map(async h => ({ h, price: (await fetchQuote(h.symbol)) ?? h.entry }))
-            )
-            if (cancelled) return
-            setPortfolio(priced.map(({ h, price }) => ({ Ticker: h.symbol, Shares: h.quantity, Price: Number(price.toFixed(2)) })))
-            const total = priced.reduce((sum, { h, price }) => sum + h.quantity * price, 0)
-            if (total <= 0) {
-                setLoading(false)
-                setError("Add holdings on the Assets page to analyze your portfolio.")
-                return
-            }
-            holdingsWeightsRef.current = priced.map(({ h, price }) => ({ Ticker: h.symbol, Weight: (h.quantity * price) / total }))
-            fetchAnalysis(holdingsWeightsRef.current)
-        }
-        analyzeHoldings()
-        return () => { cancelled = true }
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per visit
-    }, [])
-
-    const holdings = getHoldings()
-    const totalValue = getTotalValue()
-
+  // ---------- Empty and first-load states ----------
+  if (ready && holdings.length === 0) {
     return (
-        <PageShell title="">
-            <div className="w-full">
-                <div className="mb-6">
-                    <h1 className="mb-1 text-2xl font-bold text-zinc-950 dark:text-white">Portfolio Analysis</h1>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">Risk metrics, diversification & AI insights</p>
-                </div>
-
-                <div className="mb-6 rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/50 dark:shadow-none">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label className="mb-2 block text-xs font-medium text-zinc-500 dark:text-zinc-400">Risk Tolerance</label>
-                            <select
-                                value={riskTolerance}
-                                onChange={(e) => setRiskTolerance(e.target.value)}
-                                className="w-full rounded border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-700 dark:text-white"
-                            >
-                                <option value="low">Conservative</option>
-                                <option value="medium">Balanced</option>
-                                <option value="high">Aggressive</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="mb-2 block text-xs font-medium text-zinc-500 dark:text-zinc-400">Period (days)</label>
-                            <input
-                                type="number"
-                                value={lookbackDays}
-                                onChange={(e) => setLookbackDays(Number(e.target.value))}
-                                className="w-full rounded border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-900 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-700 dark:text-white"
-                                min="30"
-                                max="1000"
-                            />
-                        </div>
-                        <div className="flex gap-2 items-end">
-                            <button
-                                onClick={() => fetchAnalysis(holdingsWeightsRef.current)}
-                                disabled={loading}
-                                className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium py-1.5 rounded transition"
-                            >
-                                Analyze
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                {error && (
-                    <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-                        {error}
-                    </div>
-                )}
-
-                {loading && !report && (
-                    <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400">
-                        <div className="animate-spin h-8 w-8 border-4 border-blue-500 border-t-transparent rounded-full mb-3" />
-                        Analyzing portfolio...
-                    </div>
-                )}
-
-                {report && (
-                    <>
-                        <div className="mb-6 flex gap-0 overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
-                            {(["overview", "details", "sampling", "ml"] as const).map((tab) => (
-                                <button
-                                    key={tab}
-                                    onClick={() => setActiveTab(tab)}
-                                    className={`px-4 py-2 text-sm font-medium transition border-b-2 -mb-[2px] whitespace-nowrap ${
-                                        activeTab === tab
-                                            ? "text-blue-400 border-blue-500"
-                                            : "border-transparent text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-300"
-                                    }`}
-                                >
-                                    {tab === "overview" && "Overview"}
-                                    {tab === "details" && "Details"}
-                                    {tab === "sampling" && "Sampling"}
-                                    {tab === "ml" && "AI Analysis"}
-                                </button>
-                            ))}
-                        </div>
-
-                        {activeTab === "overview" && (
-                            <div className="space-y-4">
-                                <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/30">
-                                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">Assets</h3>
-                                    <div className="flex flex-wrap gap-2">
-                                        {report.assets.map((asset) => (
-                                            <span key={asset} className="bg-blue-500/20 border border-blue-500/40 text-blue-300 px-3 py-1 rounded text-xs font-medium">
-                                                {asset}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                    <div className="rounded-lg border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-                                        <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">Risk Level</p>
-                                        <p className="text-lg font-bold capitalize text-zinc-950 dark:text-white">{report.portfolio_risk_classification}</p>
-                                    </div>
-                                    <div className="rounded-lg border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-                                        <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">Volatility</p>
-                                        <p className="text-lg font-bold text-orange-400">{(report.volatility * 100).toFixed(1)}%</p>
-                                    </div>
-                                    <div className="rounded-lg border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-                                        <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">Sharpe</p>
-                                        <p className="text-lg font-bold text-green-400">{report.sharpe_ratio.toFixed(2)}</p>
-                                    </div>
-                                </div>
-
-                                <InsightsPanel report={report} />
-                            </div>
-                        )}
-
-                        {activeTab === "details" && (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                <RiskProfileCard report={report} />
-                                <DiversificationCard report={report} />
-                                <CorrelationCard report={report} />
-                                <RiskConcentrationCard report={report} />
-                            </div>
-                        )}
-
-                        {activeTab === "sampling" && (
-                            <div className="space-y-6">
-                                {showComparison && originalReport && (
-                                    <div>
-                                        <ComparisonView
-                                            original={originalReport}
-                                            modified={report}
-                                            onClose={() => setShowComparison(false)}
-                                        />
-                                    </div>
-                                )}
-
-                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                    <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-                                        <h3 className="mb-4 text-sm font-semibold text-zinc-950 dark:text-white">📊 Current</h3>
-                                        <p className="text-xs text-zinc-500 dark:text-zinc-400">Current portfolio analysis</p>
-                                    </div>
-                                    <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-                                        <h3 className="mb-4 text-sm font-semibold text-zinc-950 dark:text-white">🎯 Sample</h3>
-                                        <p className="text-xs font-medium text-green-400">Total: ${totalValue.toFixed(2)}</p>
-                                    </div>
-                                </div>
-
-                                <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-                                    <h3 className="mb-4 text-sm font-semibold text-zinc-950 dark:text-white">Portfolio Allocation</h3>
-                                    {holdings.length > 0 && <PortfolioPieChart holdings={holdings} />}
-                                </div>
-
-                                <div className="rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/30 dark:shadow-none">
-                                    <h3 className="mb-4 text-sm font-semibold text-zinc-950 dark:text-white">Holdings</h3>
-                                    <div className="space-y-3 max-h-96 overflow-y-auto">
-                                        {holdings.map((item, idx) => (
-                                            <div key={idx} className="rounded border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-700/50">
-                                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center">
-                                                    <div>
-                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400">Ticker</p>
-                                                        <input type="text" value={item.Ticker} onChange={(e) => updateStock(idx, "Ticker", e.target.value.toUpperCase())} className="w-full rounded border border-zinc-200 bg-white px-2 py-1 text-sm font-medium text-zinc-900 dark:border-zinc-500 dark:bg-zinc-600 dark:text-white" />
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400">Shares</p>
-                                                        <input type="number" value={item.Shares} onChange={(e) => updateStock(idx, "Shares", parseFloat(e.target.value) || 0)} className="w-full rounded border border-zinc-200 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-500 dark:bg-zinc-600 dark:text-white" min="0" step="0.1" />
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400">Price</p>
-                                                        <input type="number" value={item.Price} onChange={(e) => updateStock(idx, "Price", parseFloat(e.target.value) || 0)} className="w-full rounded border border-zinc-200 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-500 dark:bg-zinc-600 dark:text-white" min="0" step="0.01" />
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400">Value</p>
-                                                        <p className="text-sm font-bold text-green-400">${item.Value.toFixed(2)}</p>
-                                                    </div>
-                                                    <div className="flex items-end gap-1">
-                                                        <div className="flex-1">
-                                                            <p className="text-xs text-zinc-500 dark:text-zinc-400">%</p>
-                                                            <p className="text-sm font-bold text-zinc-950 dark:text-white">{item.Percentage.toFixed(1)}%</p>
-                                                        </div>
-                                                        <button onClick={() => removeStock(idx)} className="bg-red-600/20 hover:bg-red-600/40 text-red-400 p-1.5 rounded text-lg transition">−</button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-                                    <h3 className="mb-4 text-sm font-semibold text-zinc-950 dark:text-white">Add Stock</h3>
-                                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-                                        <input type="text" value={newTicker} onChange={(e) => setNewTicker(e.target.value)} placeholder="Ticker" className="rounded border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 dark:border-zinc-600 dark:bg-zinc-700 dark:text-white dark:placeholder-zinc-500" />
-                                        <input type="number" value={newShares} onChange={(e) => setNewShares(parseFloat(e.target.value) || 0)} placeholder="Shares" className="rounded border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 dark:border-zinc-600 dark:bg-zinc-700 dark:text-white dark:placeholder-zinc-500" min="0" step="0.1" />
-                                        <input type="number" value={newPrice} onChange={(e) => setNewPrice(parseFloat(e.target.value) || 0)} placeholder="Price" className="rounded border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 dark:border-zinc-600 dark:bg-zinc-700 dark:text-white dark:placeholder-zinc-500" min="0" step="0.01" />
-                                        <button onClick={addStock} className="col-span-1 sm:col-span-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded transition">Add Stock</button>
-                                    </div>
-                                </div>
-
-                                <button onClick={handleSampleAnalyze} disabled={loading || portfolio.length === 0} className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium py-3 rounded-lg transition">
-                                    {loading ? "Analyzing..." : "Compare with Current"}
-                                </button>
-                            </div>
-                        )}
-
-                        {activeTab === "ml" && (
-                            <PCAClusteringCard report={report} />
-                        )}
-                    </>
-                )}
-            </div>
-        </PageShell>
+      <PageShell title="AI Advisor" subtitle="Risk, diversification and the patterns behind your portfolio">
+        <EmptyPortfolio feature="risk analysis" />
+      </PageShell>
     )
+  }
+
+  return (
+    <PageShell title="AI Advisor" subtitle="Risk, diversification and the patterns behind your portfolio">
+      <div className="space-y-6">
+        {/* Header and settings */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl dark:text-white">Portfolio analysis</h2>
+            <p className="mt-1 text-zinc-500 dark:text-zinc-400">
+              {positions.length > 0
+                ? `${positions.length} ${positions.length === 1 ? "holding" : "holdings"} · ${money(totalValue)} analyzed with real market history`
+                : "Pricing your holdings…"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
+              Risk comfort
+              <div className="mt-1 flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-white/[0.08] dark:bg-zinc-900">
+                {RISK_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    title={o.hint}
+                    onClick={() => setSettings((s) => ({ ...s, riskTolerance: o.value }))}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-semibold normal-case tracking-normal transition-colors ${
+                      settings.riskTolerance === o.value
+                        ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow"
+                        : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </label>
+            <label className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
+              History
+              <select
+                value={settings.lookbackDays}
+                onChange={(e) => setSettings((s) => ({ ...s, lookbackDays: Number(e.target.value) }))}
+                className="mt-1 block rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-white"
+              >
+                {LOOKBACK_OPTIONS.map((o) => (
+                  <option key={o.days} value={o.days}>{o.label}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => main.run(positions, settings)}
+              disabled={analyzing || positions.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Icon name="trendUp" className="h-4 w-4" />
+              {analyzing ? "Analyzing…" : "Refresh"}
+            </button>
+          </div>
+        </div>
+
+        {/* Errors and data notes */}
+        {main.state.status === "error" && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200">
+            <span>
+              {main.state.error.message}
+              {report && " Showing your last analysis."}
+            </span>
+            <button
+              type="button"
+              onClick={() => main.run(positions, settings)}
+              className="shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-500"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {report && (report.data_quality.excluded.length > 0 || unpriced.length > 0) && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
+            {report.data_quality.excluded.length > 0 && (
+              <p>
+                Left out of the analysis (no usable price history):{" "}
+                <strong>{report.data_quality.excluded.map((e) => e.ticker).join(", ")}</strong>. Results cover{" "}
+                {report.data_quality.analyzed_weight_pct.toFixed(0)}% of your portfolio. Canadian listings need a suffix like{" "}
+                <code>.TO</code>.
+              </p>
+            )}
+            {unpriced.length > 0 && (
+              <p className={report.data_quality.excluded.length > 0 ? "mt-1" : ""}>
+                No live price for <strong>{unpriced.join(", ")}</strong>, so they're weighted at what you paid.
+              </p>
+            )}
+          </div>
+        )}
+
+        {nothingToAnalyze && (
+          <Card>
+            <p className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              None of your holdings has a value yet. Check the quantities and prices on the Assets page.
+            </p>
+          </Card>
+        )}
+
+        {/* Loading */}
+        {!report && analyzing && (
+          <Card>
+            <div className="flex flex-col items-center py-14 text-center">
+              <div className="mb-4 h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent" />
+              <div className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {!ready ? "Checking your connected accounts…" : quotes === null ? "Pricing your holdings…" : "Crunching market history…"}
+              </div>
+              <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">This can take a few seconds the first time.</p>
+            </div>
+          </Card>
+        )}
+
+        {report && (
+          <div className={`space-y-6 transition-opacity ${analyzing ? "opacity-60" : ""}`}>
+            {/* Tabs */}
+            <div className="flex gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-white/[0.08] dark:bg-zinc-900/60">
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                    tab === t.id
+                      ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
+                      : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "overview" && (
+              <>
+                <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                  <StatTile
+                    label="Risk level"
+                    value={report.portfolio_risk_classification[0].toUpperCase() + report.portfolio_risk_classification.slice(1)}
+                    hint={`${pct(report.volatility)} yearly volatility`}
+                    tone={RISK_TONE[report.portfolio_risk_classification]}
+                  />
+                  <StatTile
+                    label="Annual return"
+                    value={pct(report.annual_return)}
+                    hint={`Over ${LOOKBACK_OPTIONS.find((o) => o.days === settings.lookbackDays)?.label ?? "the period"}`}
+                    tone={(report.annual_return ?? 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}
+                  />
+                  <StatTile label="Worst drop" value={pct(report.max_drawdown)} hint="Peak to trough" tone="text-rose-600 dark:text-rose-400" />
+                  <StatTile label="Sharpe ratio" value={report.sharpe_ratio.toFixed(2)} hint="Return per unit of risk" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+                  <div className="lg:col-span-3">
+                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">What we found</h3>
+                    <InsightsPanel insights={insights} />
+                  </div>
+                  <div className="lg:col-span-2">
+                    <Card title="Allocation analyzed">
+                      <PortfolioPieChart slices={Object.entries(report.weights).map(([label, value]) => ({ label, value }))} />
+                    </Card>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {tab === "details" && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <RiskProfileCard report={report} />
+                <RiskConcentrationCard report={report} />
+                <DiversificationCard report={report} />
+                <CorrelationCard report={report} />
+              </div>
+            )}
+
+            {tab === "ai" && <PCAClusteringCard report={report} />}
+
+            {tab === "whatif" && (
+              <div className="space-y-4">
+                {whatIf.report && whatIf.state.status === "done" && (
+                  <ComparisonView original={report} modified={whatIf.report} onClose={whatIf.reset} />
+                )}
+                {whatIf.state.status === "error" && (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200">
+                    {whatIf.state.error.message}
+                  </div>
+                )}
+
+                <Card
+                  title="Try a different mix"
+                  action={
+                    draftEdited && (
+                      <button type="button" onClick={resetDraft} className="text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                        Reset to my holdings
+                      </button>
+                    )
+                  }
+                >
+                  <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
+                    Change amounts, remove holdings or add new ones, then compare. Nothing here changes your real portfolio.
+                  </p>
+                  <ul className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+                    {draft.map((row, i) => {
+                      const value = Number(row.value)
+                      const share = draftTotal > 0 && Number.isFinite(value) && value > 0 ? (value / draftTotal) * 100 : 0
+                      return (
+                        <li key={`${row.symbol}-${i}`} className="flex items-center gap-3 py-2.5">
+                          <span className="w-24 shrink-0 truncate font-semibold text-zinc-900 dark:text-zinc-100">{row.symbol}</span>
+                          <div className="relative flex-1">
+                            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">$</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="100"
+                              inputMode="decimal"
+                              aria-label={`Amount in ${row.symbol}`}
+                              value={row.value}
+                              onChange={(e) => editDraft(draft.map((d, j) => (j === i ? { ...d, value: e.target.value } : d)))}
+                              className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-7 pr-3 text-sm tabular-nums text-zinc-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-white"
+                            />
+                          </div>
+                          <span className="w-14 text-right text-sm tabular-nums text-zinc-500 dark:text-zinc-400">{share.toFixed(1)}%</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${row.symbol}`}
+                            onClick={() => editDraft(draft.filter((_, j) => j !== i))}
+                            className="rounded-lg p-1.5 text-zinc-400 hover:bg-rose-500/10 hover:text-rose-600"
+                          >
+                            <Icon name="close" className="h-4 w-4" />
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+
+                  <form
+                    className="mt-4 flex flex-col gap-2 border-t border-zinc-100 pt-4 sm:flex-row dark:border-white/[0.06]"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      addDraftRow()
+                    }}
+                  >
+                    <input
+                      value={newSymbol}
+                      onChange={(e) => setNewSymbol(e.target.value)}
+                      placeholder="Symbol"
+                      aria-label="Symbol to add"
+                      className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm uppercase text-zinc-900 placeholder:normal-case placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:w-32 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-white"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      value={newValue}
+                      onChange={(e) => setNewValue(e.target.value)}
+                      placeholder="Amount ($)"
+                      aria-label="Amount to add"
+                      className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newSymbol.trim() || !(Number(newValue) > 0)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 dark:border-white/[0.08] dark:text-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      <Icon name="plus" className="h-4 w-4" />
+                      Add
+                    </button>
+                  </form>
+
+                  <div className="mt-4 flex items-center justify-between gap-3">
+                    <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                      Total <strong className="tabular-nums text-zinc-900 dark:text-white">{money(draftTotal)}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => whatIf.run(draftPositions, settings)}
+                      disabled={draftPositions.length === 0 || whatIf.state.status === "loading"}
+                      className="rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition-transform hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-50"
+                    >
+                      {whatIf.state.status === "loading" ? "Comparing…" : "Compare with my portfolio"}
+                    </button>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Based on {report.data_quality.observations} trading days
+              {report.data_quality.start_date && report.data_quality.end_date
+                ? ` (${report.data_quality.start_date} to ${report.data_quality.end_date})`
+                : ""}
+              . Past behaviour doesn't guarantee future results. This is a diagnostic, not investment advice.
+            </p>
+          </div>
+        )}
+      </div>
+    </PageShell>
+  )
 }

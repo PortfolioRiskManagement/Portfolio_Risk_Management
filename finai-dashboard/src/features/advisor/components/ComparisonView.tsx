@@ -1,59 +1,71 @@
-type Props = {
-    original: any
-    modified: any
-    onClose: () => void
+import Card from "../../../components/ui/Card"
+import type { PortfolioReport } from "../types"
+
+type Metric = {
+  label: string
+  get: (r: PortfolioReport) => number | null
+  format: (v: number) => string
+  /** Whether a bigger number is the better outcome. */
+  higherIsBetter: boolean
+}
+
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`
+
+const METRICS: Metric[] = [
+  { label: "Yearly volatility", get: (r) => r.volatility, format: pct, higherIsBetter: false },
+  { label: "Max drawdown", get: (r) => r.max_drawdown, format: pct, higherIsBetter: true },
+  { label: "Annual return", get: (r) => r.annual_return, format: pct, higherIsBetter: true },
+  { label: "Sharpe ratio", get: (r) => r.sharpe_ratio, format: (v) => v.toFixed(2), higherIsBetter: true },
+  { label: "Weight balance", get: (r) => r.diversification.diversification_score, format: (v) => `${v.toFixed(0)}/100`, higherIsBetter: true },
+  { label: "Avg correlation", get: (r) => r.correlation_analysis.average_pairwise_correlation, format: (v) => v.toFixed(2), higherIsBetter: false },
+]
+
+interface Props {
+  original: PortfolioReport
+  modified: PortfolioReport
+  onClose: () => void
 }
 
 export default function ComparisonView({ original, modified, onClose }: Props) {
-    const metrics = [
-        { label: "Risk Level", key: "portfolio_risk_classification", format: (v: any) => v.toUpperCase() },
-        { label: "Volatility", key: "volatility", format: (v: any) => `${(v * 100).toFixed(2)}%` },
-        { label: "Sharpe Ratio", key: "sharpe_ratio", format: (v: any) => v.toFixed(2) },
-        { label: "Max Drawdown", key: "max_drawdown", format: (v: any) => `${(v * 100).toFixed(2)}%` },
-        { label: "Diversification", key: "diversification", format: (v: any) => v.diversification_score.toFixed(0) },
-        { label: "Avg Correlation", key: "correlation_analysis", format: (v: any) => v.average_pairwise_correlation.toFixed(2) },
-    ]
-
-    const getDifference = (original: any, modified: any, key: string) => {
-        let origVal = original[key]
-        let modVal = modified[key]
-        if (typeof origVal === "object") {
-            origVal = origVal[Object.keys(origVal)[0]] || 0
-            modVal = modVal[Object.keys(modVal)[0]] || 0
-        }
-        const diff = modVal - origVal
-        return { diff, improved: diff < 0 ? "✓" : diff > 0 ? "↑" : "=" }
-    }
-
-    return (
-        <div className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-800/50 dark:shadow-none">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">Portfolio Comparison</h3>
-                <button onClick={onClose} className="text-lg text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">×</button>
+  return (
+    <Card
+      title="Your portfolio vs. the what-if"
+      action={
+        <button onClick={onClose} className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
+          Hide
+        </button>
+      }
+    >
+      <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-4 gap-y-2 text-sm">
+        <span className="text-xs text-zinc-500 dark:text-zinc-400" />
+        <span className="text-right text-xs text-zinc-500 dark:text-zinc-400">Now</span>
+        <span className="text-right text-xs text-zinc-500 dark:text-zinc-400">What-if</span>
+        <span />
+        {METRICS.map((m) => {
+          const before = m.get(original)
+          const after = m.get(modified)
+          const diff = before !== null && after !== null ? after - before : null
+          const better = diff === null || Math.abs(diff) < 1e-9 ? null : m.higherIsBetter ? diff > 0 : diff < 0
+          return (
+            <div key={m.label} className="contents">
+              <span className="text-zinc-700 dark:text-zinc-300">{m.label}</span>
+              <span className="text-right tabular-nums text-zinc-950 dark:text-white">{before === null ? "—" : m.format(before)}</span>
+              <span className="text-right font-semibold tabular-nums text-zinc-950 dark:text-white">{after === null ? "—" : m.format(after)}</span>
+              <span
+                className={`w-16 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold ${
+                  better === null
+                    ? "text-zinc-400"
+                    : better
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                      : "bg-rose-500/10 text-rose-700 dark:text-rose-400"
+                }`}
+              >
+                {better === null ? "same" : better ? "better" : "worse"}
+              </span>
             </div>
-            <div className="space-y-2">
-                {metrics.map((m, idx) => {
-                    const { diff, improved } = getDifference(original, modified, m.key)
-                    return (
-                        <div key={idx} className="flex items-center justify-between rounded border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-700/50">
-                            <span className="text-sm text-zinc-700 dark:text-zinc-300">{m.label}</span>
-                            <div className="flex items-center gap-4">
-                                <div className="text-right">
-                                    <p className="text-xs text-zinc-500 dark:text-zinc-400">Original</p>
-                                    <p className="text-sm font-medium text-zinc-950 dark:text-white">{m.format(original[m.key])}</p>
-                                </div>
-                                <div className="text-center">
-                                    <p className={`text-lg font-bold ${diff < 0 ? "text-green-400" : diff > 0 ? "text-red-400" : "text-zinc-400"}`}>{improved}</p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-xs text-zinc-500 dark:text-zinc-400">New</p>
-                                    <p className="text-sm font-medium text-zinc-950 dark:text-white">{m.format(modified[m.key])}</p>
-                                </div>
-                            </div>
-                        </div>
-                    )
-                })}
-            </div>
-        </div>
-    )
+          )
+        })}
+      </div>
+    </Card>
+  )
 }

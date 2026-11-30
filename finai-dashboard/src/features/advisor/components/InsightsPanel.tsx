@@ -1,87 +1,50 @@
-type Props = {
-    report: any
+import Icon, { type IconName } from "../../../components/ui/Icon"
+import type { Insight } from "../types"
+
+const TONES: Record<Insight["tone"], { icon: IconName; tile: string; ring: string }> = {
+  critical: {
+    icon: "alert",
+    tile: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+    ring: "border-rose-200 dark:border-rose-500/25",
+  },
+  warning: {
+    icon: "alert",
+    tile: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    ring: "border-amber-200 dark:border-amber-500/25",
+  },
+  info: {
+    icon: "sparkle",
+    tile: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
+    ring: "border-zinc-200/80 dark:border-white/[0.07]",
+  },
+  positive: {
+    icon: "check",
+    tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    ring: "border-zinc-200/80 dark:border-white/[0.07]",
+  },
 }
 
-export default function InsightsPanel({ report }: Props) {
-    const alignment = report.risk_alignment
-    const isAligned = alignment.status === "aligned"
-    const div = report.diversification
-    const corr = report.correlation_analysis
-
-    return (
-        <div className="space-y-4">
-            {/* Risk Alignment */}
-            <div
-                className={`border rounded-lg p-4 ${
-                    isAligned
-                        ? "bg-green-900/20 border-green-800"
-                        : "bg-yellow-900/20 border-yellow-800"
-                }`}
-            >
-                <div className="flex items-start gap-3">
-                    <span className="text-2xl">{isAligned ? "✅" : "⚠️"}</span>
-                    <div className="flex-1">
-                        <h4 className="mb-1 font-semibold text-zinc-950 dark:text-zinc-100">
-                            Risk Profile {isAligned ? "Match" : "Mismatch"}
-                        </h4>
-                        <p className={`text-sm ${isAligned ? "text-green-200" : "text-yellow-200"}`}>
-                            Your portfolio is <strong>{alignment.portfolio_risk_classification}</strong> risk, but you selected <strong>{alignment.user_risk_tolerance}</strong> tolerance.
-                        </p>
-                        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
-                            {isAligned ? "Great! Your portfolio matches your comfort level." : "Consider rebalancing to align with your risk tolerance."}
-                        </p>
-                    </div>
-                </div>
+export default function InsightsPanel({ insights }: { insights: Insight[] }) {
+  if (insights.length === 0) return null
+  return (
+    <ul className="space-y-3">
+      {insights.map((insight) => {
+        const tone = TONES[insight.tone]
+        return (
+          <li
+            key={insight.id}
+            className={`flex gap-4 rounded-2xl border bg-white/80 p-4 dark:bg-zinc-900/50 ${tone.ring}`}
+          >
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.tile}`}>
+              <Icon name={tone.icon} className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <h4 className="font-semibold text-zinc-950 dark:text-white">{insight.title}</h4>
+              <p className="mt-0.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{insight.body}</p>
             </div>
-
-            {/* Diversification Insight */}
-            <div className="bg-purple-900/20 border border-purple-800 rounded-lg p-4">
-                <div className="flex items-start gap-3">
-                    <span className="text-2xl">🧩</span>
-                    <div className="flex-1">
-                        <h4 className="mb-1 font-semibold text-zinc-950 dark:text-zinc-100">Diversification Score</h4>
-                        <p className="text-sm text-purple-200">
-                            Your portfolio has <strong>{div.effective_number_of_assets.toFixed(1)}</strong> effective assets out of <strong>{div.actual_number_of_assets}</strong> total.
-                        </p>
-                        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
-                            {div.diversification_score > 70 ? "Excellent diversification! You're well-protected against individual asset failures." : div.diversification_score > 50 ? "Good diversification, but could be better. Consider adding more uncorrelated assets." : "Poor diversification. Too concentrated in a few assets. This increases risk."}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Correlation Insight */}
-            <div className="bg-orange-900/20 border border-orange-800 rounded-lg p-4">
-                <div className="flex items-start gap-3">
-                    <span className="text-2xl">🔗</span>
-                    <div className="flex-1">
-                        <h4 className="mb-1 font-semibold text-zinc-950 dark:text-zinc-100">Asset Correlation</h4>
-                        <p className="text-sm text-orange-200">
-                            Average correlation: <strong>{corr.average_pairwise_correlation.toFixed(2)}</strong>
-                        </p>
-                        <p className="mt-2 text-xs italic text-zinc-600 dark:text-zinc-300">{corr.assessment}</p>
-                        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
-                            {corr.average_pairwise_correlation > 0.7 ? "Your assets move together too much. When one drops, they all drop. Find uncorrelated assets." : corr.average_pairwise_correlation > 0.5 ? "Moderate correlation. Some diversification benefits, but room for improvement." : "Low correlation is great! Your assets move independently, providing real diversification."}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Max Drawdown Warning */}
-            <div className="bg-red-900/20 border border-red-800 rounded-lg p-4">
-                <div className="flex items-start gap-3">
-                    <span className="text-2xl">📉</span>
-                    <div className="flex-1">
-                        <h4 className="mb-1 font-semibold text-zinc-950 dark:text-zinc-100">Maximum Drawdown</h4>
-                        <p className="text-sm text-red-200">
-                            Worst past loss: <strong>{(report.max_drawdown * 100).toFixed(1)}%</strong>
-                        </p>
-                        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-300">
-                            This is the biggest drop your portfolio experienced. Could happen again. Are you comfortable with this level of loss?
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    )
+          </li>
+        )
+      })}
+    </ul>
+  )
 }

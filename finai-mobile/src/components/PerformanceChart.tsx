@@ -4,10 +4,13 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-nativ
 import { money } from '../lib/format';
 import { brand, useTheme } from '../lib/theme';
 
-type Point = { month: string; value: number };
+export type ChartPoint = { time: number; value: number };
 
 const HEIGHT = 180;
 const PAD = { top: 16, bottom: 26, side: 8 };
+const TICKS = 4;
+
+const dayLabel = (time: number) => new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 /** Smooth curve through the points (Catmull-Rom converted to cubic Béziers). */
 function smoothPath(points: { x: number; y: number }[]) {
@@ -24,39 +27,44 @@ function smoothPath(points: { x: number; y: number }[]) {
   }, '');
 }
 
-/** Area chart of portfolio value. Drag across it to read each month. */
-export default function PerformanceChart({ data }: { data: Point[] }) {
+/** Area chart of portfolio value. Drag across it to read each day. Needs at least two points. */
+export default function PerformanceChart({ data }: { data: ChartPoint[] }) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
+  const clean = data.filter((d) => Number.isFinite(d.value) && Number.isFinite(d.time));
+  if (clean.length < 2) return null;
 
-  const min = Math.min(...data.map((d) => d.value));
-  const max = Math.max(...data.map((d) => d.value));
+  const min = Math.min(...clean.map((d) => d.value));
+  const max = Math.max(...clean.map((d) => d.value));
   const range = max - min || 1;
   const chartHeight = HEIGHT - PAD.top - PAD.bottom;
-  const points = data.map((d, i) => ({
+  const last = clean.length - 1;
+  const points = clean.map((d, i) => ({
     ...d,
-    x: PAD.side + (i / (data.length - 1)) * Math.max(0, width - PAD.side * 2),
+    x: PAD.side + (i / last) * Math.max(0, width - PAD.side * 2),
     y: PAD.top + chartHeight - ((d.value - min) / range) * chartHeight * 0.9 - chartHeight * 0.05,
   }));
-  const selected = points[active ?? points.length - 1];
+  const activeIndex = active != null && active <= last ? active : last;
+  const selected = points[activeIndex];
+  const ticks = Array.from(new Set(Array.from({ length: TICKS }, (_, i) => Math.round((i / (TICKS - 1)) * last))));
 
   function track(event: GestureResponderEvent) {
     if (!width) return;
-    const step = (width - PAD.side * 2) / (data.length - 1);
+    const step = (width - PAD.side * 2) / last;
     const index = Math.round((event.nativeEvent.locationX - PAD.side) / step);
-    setActive(Math.max(0, Math.min(data.length - 1, index)));
+    setActive(Math.max(0, Math.min(last, index)));
   }
 
   const line = width ? smoothPath(points) : '';
   const baseline = PAD.top + chartHeight;
-  const area = width ? `${line} L ${points[points.length - 1].x},${baseline} L ${points[0].x},${baseline} Z` : '';
+  const area = width ? `${line} L ${points[last].x},${baseline} L ${points[0].x},${baseline} Z` : '';
 
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
         <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{money(selected.value)}</Text>
-        <Text style={{ color: colors.textMuted, fontSize: 13 }}>{selected.month}</Text>
+        <Text style={{ color: colors.textMuted, fontSize: 13 }}>{dayLabel(selected.time)}</Text>
       </View>
       <View
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
@@ -89,16 +97,9 @@ export default function PerformanceChart({ data }: { data: Point[] }) {
           </Svg>
         )}
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-between' }}>
-          {data.map((d, i) => (
-            <Text
-              key={d.month}
-              style={{
-                fontSize: 11,
-                color: i === (active ?? data.length - 1) ? colors.text : colors.textSubtle,
-                fontWeight: i === (active ?? data.length - 1) ? '700' : '400',
-              }}
-            >
-              {d.month}
+          {ticks.map((i) => (
+            <Text key={i} style={{ fontSize: 11, color: colors.textSubtle }}>
+              {dayLabel(clean[i].time)}
             </Text>
           ))}
         </View>

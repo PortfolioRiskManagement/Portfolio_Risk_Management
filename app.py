@@ -5,13 +5,16 @@ from urllib.parse import quote
 from urllib.request import urlopen, Request
 import time
 
-from dataload.data_loader import PortfolioLoader
-from dataload.portfolio_analyzer import PortfolioAnalyzer
+from dataload.portfolio_analyzer import PortfolioAnalyzer, normalize_risk_tolerance
 from scenario_service import scenario_service
 from snaptrade_service import SnapTradeUnavailable, get_account_value_cad
 from snaptrade_service import get_snaptrade_history, get_snaptrade_portfolio
 
 app = Flask(__name__)
+
+MIN_LOOKBACK_DAYS = 60
+MAX_LOOKBACK_DAYS = 3650
+MAX_ANALYZE_HOLDINGS = 100
 
 # Enable CORS with explicit configuration
 CORS(app, 
@@ -20,54 +23,84 @@ CORS(app,
      methods=["GET", "POST", "OPTIONS"],
      supports_credentials=True)
 
+def _rename_tickers(value, names):
+    """Swap Yahoo symbols for the user's own, in keys and string values throughout a report."""
+    if isinstance(value, dict):
+        return {names.get(k, k): _rename_tickers(v, names) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_rename_tickers(v, names) for v in value]
+    if isinstance(value, str):
+        return names.get(value, value)
+    return value
+
+
 @app.route('/api/portfolio/analyze', methods=['POST', 'OPTIONS'])
 def analyze_portfolio():
     if request.method == "OPTIONS":
         return "", 204
     
-    try:
-        data = request.get_json(silent=True) or {}
-        risk_tolerance = data.get("risk_tolerance", "medium")
-        lookback_days = data.get("lookback_days", 504)
+    data = request.get_json(silent=True) or {}
+    risk_tolerance = data.get("risk_tolerance", "medium")
+    lookback_days = data.get("lookback_days", 504)
 
-        if not isinstance(risk_tolerance, str) or not risk_tolerance.strip():
-            return jsonify({"success": False, "error": "risk_tolerance must be a non-empty string"}), 400
-        if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) or lookback_days <= 0:
-            return jsonify({"success": False, "error": "lookback_days must be a positive integer"}), 400
-        
-        # Use provided portfolio or create mock
-        portfolio_data = data.get("portfolio_data")
-        if not portfolio_data:
-            df = PortfolioLoader.create_mock_portfolio()
-        else:
-            import pandas as pd
-            df = pd.DataFrame(portfolio_data)
-            if 'Ticker' in df.columns:
-                df['Ticker'] = df['Ticker'].astype(str).str.upper().map(yahoo_symbol)
-        
+    if not isinstance(risk_tolerance, str) or not risk_tolerance.strip():
+        return jsonify({"success": False, "error": "risk_tolerance must be a non-empty string"}), 400
+    try:
+        risk_tolerance = normalize_risk_tolerance(risk_tolerance)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) or lookback_days <= 0:
+        return jsonify({"success": False, "error": "lookback_days must be a positive integer"}), 400
+    if not MIN_LOOKBACK_DAYS <= lookback_days <= MAX_LOOKBACK_DAYS:
+        return jsonify({
+            "success": False,
+            "error": f"lookback_days must be between {MIN_LOOKBACK_DAYS} and {MAX_LOOKBACK_DAYS}",
+        }), 400
+
+    # Only ever analyze the user's own holdings
+    portfolio_data = data.get("portfolio_data")
+    if not isinstance(portfolio_data, list) or not portfolio_data:
+        return jsonify({
+            "success": False,
+            "error": "No holdings to analyze. Connect an account or add holdings first.",
+            "code": "empty_portfolio",
+        }), 400
+
+    rows = []
+    # Yahoo symbol -> what the user typed (BTC-USD -> BTC), so the report speaks their language
+    display_names = {}
+    for row in portfolio_data:
+        if not isinstance(row, dict):
+            return jsonify({"success": False, "error": "Each holding needs a Ticker and a Weight"}), 400
+        ticker = str(row.get("Ticker") or "").strip().upper()
+        weight = row.get("Weight")
+        if not ticker or isinstance(weight, bool) or not isinstance(weight, (int, float)):
+            return jsonify({"success": False, "error": "Each holding needs a Ticker and a numeric Weight"}), 400
+        rows.append({"Ticker": yahoo_symbol(ticker), "Weight": float(weight)})
+        display_names[yahoo_symbol(ticker)] = ticker
+
+    if len(rows) > MAX_ANALYZE_HOLDINGS:
+        return jsonify({"success": False, "error": f"Analyze at most {MAX_ANALYZE_HOLDINGS} holdings at once"}), 400
+
+    try:
+        import pandas as pd
         analyzer = PortfolioAnalyzer(
-            portfolio_data=df,
+            portfolio_data=pd.DataFrame(rows),
             risk_tolerance=risk_tolerance,
             lookback_days=lookback_days
         )
-        
-        report = analyzer.get_summary_report()
+        report = _rename_tickers(analyzer.get_summary_report(), display_names)
         return jsonify({"success": True, "data": report}), 200
-    except Exception as e:
-        print(f"Error: {str(e)}")
+    except (ValueError, TypeError) as e:
+        # Bad input or not enough price history: the message is meant for the user
         return jsonify({"success": False, "error": str(e)}), 400
-
-@app.route('/api/mock-portfolio', methods=['GET', 'OPTIONS'])
-def get_mock_portfolio():
-    if request.method == "OPTIONS":
-        return "", 204
-    
-    try:
-        df = PortfolioLoader.create_mock_portfolio()
-        portfolio = dict(zip(df['Ticker'], df['Weight']))
-        return jsonify(portfolio)
     except Exception as e:
-        return jsonify({'error': str(e)}), 400
+        print(f"Portfolio analysis error: {e}")
+        return jsonify({
+            "success": False,
+            "error": "Market data is unavailable right now. Try again in a minute.",
+            "code": "market_data_unavailable",
+        }), 502
 
 @app.route('/api/scenario/calculate', methods=['POST', 'OPTIONS'])
 def calculate_scenario():
@@ -223,12 +256,17 @@ def get_quote():
             if previous_close else None
         )
 
+        high_52w = meta.get('fiftyTwoWeekHigh')
+        low_52w = meta.get('fiftyTwoWeekLow')
+
         return jsonify({
             "success": True,
             "symbol": symbol,
             "price": float(price),
             "previousClose": float(previous_close) if previous_close else None,
             "changePercent": change_percent,
+            "week52High": float(high_52w) if high_52w else None,
+            "week52Low": float(low_52w) if low_52w else None,
         }), 200
 
     except Exception as e:

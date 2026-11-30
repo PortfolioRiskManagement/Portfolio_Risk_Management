@@ -16,13 +16,18 @@ Then press `i` to open it in the iOS simulator. You need Xcode installed. You ca
 
 | Tab | What it shows |
 | --- | --- |
-| Home | Total value, risk score, diversification, total assets, 6-month chart, allocation, daily brief |
-| Portfolio | RRSP, TFSA, FHSA and personal accounts with contribution room and tax notes |
+| Home | Total value, today's move, risk score, diversification, allocation, value chart, insights computed from your holdings |
+| Portfolio | Linked accounts (RRSP, TFSA, FHSA, personal, cash) and manual holdings grouped by platform, with general tax notes |
 | Holdings | Every position, with filters, a detail view and an add-holding form |
-| Connections | Wealthsimple, Robinhood, Coinbase and Binance (placeholder linking for now) |
-| Settings | Profile name, light/dark mode, reset sample data, sign out |
+| Connections | Real SnapTrade sync status and which brokerages returned data |
+| Settings | Profile name, light/dark mode, clear manual holdings, sign out |
 
-The numbers are hardcoded sample data in `src/data/sample.ts`, matching the website. They'll be replaced once the brokerage connection service is ready. Holdings you add are saved on the device only.
+There is no sample data. Everything comes from two places:
+
+- **Your linked brokerage**, through SnapTrade, via the Flask server (`/api/snaptrade/portfolio` and `/api/snaptrade/history`).
+- **Holdings you add yourself**, saved on the device only and valued with live quotes (`/api/quote`, `/api/history`). If a quote can't be loaded, the holding is shown at the price you paid and marked "Price unavailable".
+
+With neither, the screens show an empty state pointing you to connect an account or add a holding. Run the Flask server (`python app.py`, port 5001) and set `EXPO_PUBLIC_API_URL` when testing on a real phone.
 
 ## Code layout
 
@@ -30,8 +35,8 @@ The numbers are hardcoded sample data in `src/data/sample.ts`, matching the webs
 - `src/navigation/`: bottom tabs and screen stacks (React Navigation)
 - `src/screens/`: one file per screen
 - `src/components/`: shared UI (cards, buttons, inputs, chart)
-- `src/lib/`: Supabase client, auth, theme, scoring maths, local storage
-- `src/data/sample.ts`: sample portfolio
+- `src/lib/`: Supabase client, auth, theme, API clients (SnapTrade, quotes), scoring maths, local storage
+- `src/data/providers.ts`: brokerage display config (names, colours)
 
 ## Turning on Sign in with Apple and Google
 

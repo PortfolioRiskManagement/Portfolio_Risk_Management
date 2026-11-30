@@ -1,9 +1,12 @@
-import { Platform } from 'react-native';
+import type { AccountType } from './types';
+import { fetchJson } from './api';
+
+export { apiBaseUrl } from './api';
 
 export type SnapTradeAccount = {
   id: string;
   name: string;
-  type: 'RRSP' | 'TFSA' | 'FHSA' | 'PERSONAL' | 'CASH' | 'UNKNOWN';
+  type: AccountType;
   balance: number;
   currency: string;
 };
@@ -11,7 +14,7 @@ export type SnapTradeAccount = {
 export type SnapTradeHolding = {
   id: string;
   accountId: string;
-  accountType: SnapTradeAccount['type'];
+  accountType: AccountType;
   symbol: string;
   name: string;
   quantity: number;
@@ -19,7 +22,8 @@ export type SnapTradeHolding = {
   value: number;
   currency: string;
   platform: string;
-  kind: 'stock' | 'etf' | 'crypto' | 'cash' | 'bond' | 'commodity';
+  /** The backend passes SnapTrade's instrument kind through, so this can be any string (often "asset"). */
+  kind: string;
 };
 
 export type SnapTradePortfolio = {
@@ -33,28 +37,47 @@ export type SnapTradePortfolio = {
 
 export type HistoryPoint = { time: number; value: number };
 
-export function apiBaseUrl() {
-  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
-  if (Platform.OS === 'android') return 'http://10.0.2.2:5001';
-  return 'http://127.0.0.1:5001';
+/**
+ * 'offline'     — the FIN/AI server couldn't be reached at all.
+ * 'unavailable' — the server answered but SnapTrade isn't configured or no brokerage is linked.
+ */
+export type SnapTradeResult = { ok: true; data: SnapTradePortfolio } | { ok: false; reason: 'offline' | 'unavailable' };
+
+const finite = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+
+export async function fetchSnapTradePortfolio(): Promise<SnapTradeResult> {
+  const result = await fetchJson<Partial<SnapTradePortfolio>>('/api/snaptrade/portfolio', 20_000);
+  if (result.kind === 'network') return { ok: false, reason: 'offline' };
+  const payload = result.kind === 'ok' ? result.data : null;
+  if (!payload?.success) return { ok: false, reason: 'unavailable' };
+  return {
+    ok: true,
+    data: {
+      success: true,
+      source: 'live',
+      accountValueCad: finite(payload.accountValueCad),
+      accountCount: finite(payload.accountCount),
+      accounts: Array.isArray(payload.accounts) ? payload.accounts : [],
+      holdings: Array.isArray(payload.holdings) ? payload.holdings : [],
+    },
+  };
 }
 
-export async function fetchSnapTradePortfolio(): Promise<SnapTradePortfolio | null> {
-  try {
-    const response = await fetch(`${apiBaseUrl()}/api/snaptrade/portfolio`);
-    const payload = await response.json();
-    return response.ok && payload.success ? payload : null;
-  } catch {
-    return null;
-  }
-}
+const HISTORY_TTL_MS = 5 * 60_000;
+const historyCache = new Map<number, { ts: number; points: HistoryPoint[] }>();
 
 export async function fetchSnapTradeHistory(days: number): Promise<HistoryPoint[]> {
-  try {
-    const response = await fetch(`${apiBaseUrl()}/api/snaptrade/history?days=${days}`);
-    const payload = await response.json();
-    return response.ok && payload.success && Array.isArray(payload.points) ? payload.points : [];
-  } catch {
-    return [];
-  }
+  const hit = historyCache.get(days);
+  if (hit && Date.now() - hit.ts < HISTORY_TTL_MS) return hit.points;
+  const points = await loadSnapTradeHistory(days);
+  if (points.length) historyCache.set(days, { ts: Date.now(), points });
+  return points;
+}
+
+async function loadSnapTradeHistory(days: number): Promise<HistoryPoint[]> {
+  const result = await fetchJson<{ success?: boolean; points?: HistoryPoint[] }>(`/api/snaptrade/history?days=${days}`, 20_000);
+  if (result.kind !== 'ok' || !result.data.success || !Array.isArray(result.data.points)) return [];
+  return result.data.points
+    .filter((p) => Number.isFinite(p?.time) && Number.isFinite(p?.value))
+    .sort((a, b) => a.time - b.time);
 }

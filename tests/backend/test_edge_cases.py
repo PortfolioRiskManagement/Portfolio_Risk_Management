@@ -17,6 +17,7 @@ from scenario_service import ScenarioService
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIO_IDS = sorted(ScenarioService.SCENARIOS)
+ONE_HOLDING = [{"Ticker": "A", "Weight": 1.0}]
 
 
 class _FakeResponse:
@@ -191,8 +192,7 @@ def test_analyze_uses_documented_defaults(client, monkeypatch) -> None:
             return {}
 
     monkeypatch.setattr(app_module, "PortfolioAnalyzer", _Spy)
-    monkeypatch.setattr(PortfolioLoader, "create_mock_portfolio", staticmethod(lambda: pd.DataFrame({"Ticker": ["A"], "Weight": [1.0]})))
-    client.post("/api/portfolio/analyze", json={})
+    client.post("/api/portfolio/analyze", json={"portfolio_data": ONE_HOLDING})
 
     assert seen == {"risk": "medium", "days": 504}
 
@@ -203,14 +203,13 @@ def test_analyze_reports_analyzer_failure_as_400(client, monkeypatch) -> None:
             raise ValueError("Portfolio weights must sum to ~1.0")
 
     monkeypatch.setattr(app_module, "PortfolioAnalyzer", _Broken)
-    monkeypatch.setattr(PortfolioLoader, "create_mock_portfolio", staticmethod(lambda: pd.DataFrame({"Ticker": ["A"], "Weight": [1.0]})))
-    response = client.post("/api/portfolio/analyze", json={})
+    response = client.post("/api/portfolio/analyze", json={"portfolio_data": ONE_HOLDING})
 
     assert response.status_code == 400
     assert "weights" in response.get_json()["error"]
 
 
-def test_analyze_accepts_a_request_with_no_json_body(client, monkeypatch) -> None:
+def test_analyze_rejects_a_request_with_no_holdings(client, monkeypatch) -> None:
     class _Spy:
         def __init__(self, *args, **kwargs):
             pass
@@ -219,17 +218,11 @@ def test_analyze_accepts_a_request_with_no_json_body(client, monkeypatch) -> Non
             return {"ok": True}
 
     monkeypatch.setattr(app_module, "PortfolioAnalyzer", _Spy)
-    monkeypatch.setattr(PortfolioLoader, "create_mock_portfolio", staticmethod(lambda: pd.DataFrame({"Ticker": ["A"], "Weight": [1.0]})))
 
-    assert client.post("/api/portfolio/analyze").status_code == 200
+    response = client.post("/api/portfolio/analyze")
 
-
-def test_mock_portfolio_endpoint_returns_weights_that_sum_to_one(client, monkeypatch) -> None:
-    monkeypatch.setattr(PortfolioLoader, "get_sector", staticmethod(lambda t: "X"))
-    weights = client.get("/api/mock-portfolio").get_json()
-
-    assert len(weights) == 7
-    assert sum(weights.values()) == pytest.approx(1.0)
+    assert response.status_code == 400
+    assert response.get_json()["code"] == "empty_portfolio"
 
 
 # ---------- Scenario route ----------

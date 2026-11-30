@@ -208,15 +208,6 @@ def test_from_csv_keeps_existing_sector_column(tmp_path) -> None:
     assert PortfolioLoader.from_csv(path)["Sector"].tolist() == ["Custom"]
 
 
-def test_mock_portfolio_weights_sum_to_one(monkeypatch) -> None:
-    monkeypatch.setattr(PortfolioLoader, "get_sector", staticmethod(lambda t: "X"))
-
-    frame = PortfolioLoader.create_mock_portfolio()
-
-    assert len(frame) == 7
-    assert frame["Weight"].sum() == pytest.approx(1.0)
-
-
 def test_get_sector_returns_unknown_when_lookup_fails(monkeypatch) -> None:
     def boom(_ticker):
         raise RuntimeError("network down")

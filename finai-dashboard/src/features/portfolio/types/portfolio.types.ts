@@ -17,6 +17,8 @@ export interface Account {
   contributionLimit: number
   /** How the contribution room was calculated (shown under the bar). */
   contributionNote?: string
+  /** Room depends on profile details the user hasn't entered yet; contributionNote says which. */
+  roomUnknown?: boolean
   purpose: string
   taxBenefit: string
   status: 'optimized' | 'underused' | 'overused' | 'normal'

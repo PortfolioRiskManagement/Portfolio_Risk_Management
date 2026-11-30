@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import type { AccountType } from "../types/portfolio.types"
+import { API_BASE_URL } from "../../../services/apiClient"
 
 export type SnapTradeAccount = {
   id: string
@@ -37,7 +38,7 @@ let inflight: Promise<SnapTradePortfolio | null> | null = null
 export async function fetchSnapTradePortfolio(): Promise<SnapTradePortfolio | null> {
   if (cached) return cached
   if (inflight) return inflight
-  inflight = fetch("http://localhost:5001/api/snaptrade/portfolio")
+  inflight = fetch(`${API_BASE_URL}/api/snaptrade/portfolio`)
     .then(async (response) => {
       const payload = await response.json() as SnapTradePortfolio & { success?: boolean }
       if (!response.ok || !payload.success) return null

@@ -27,7 +27,7 @@ Run lint and typecheck before declaring any task done.
 
 - This app uses **React Navigation** (native stack + bottom tabs), matching the team's other Expo app. Do not migrate to Expo Router.
 - Navigators live in `src/navigation/RootNavigator.tsx`; route param types in `src/navigation/types.ts`.
-- Screens live in `src/screens/`, shared UI in `src/components/`, data/auth/theme helpers in `src/lib/`, sample data in `src/data/`.
+- Screens live in `src/screens/`, shared UI in `src/components/`, data/auth/theme helpers in `src/lib/`, static display config in `src/data/`. Never add sample/fake portfolio data; show an empty state instead.
 
 ## Building with EAS
 

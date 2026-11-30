@@ -12,6 +12,8 @@ import { useHoldingAlerts } from "../../alerts/hooks/useHoldingAlerts"
 import { useAuth } from "../../../contexts/AuthContext"
 import { useSnapTradePortfolio } from "../../portfolio/hooks/useSnapTradePortfolio"
 import { useConnections } from "../../connections/hooks/useConnections"
+import { API_BASE_URL } from "../../../services/apiClient"
+import EmptyPortfolio from "../../../components/ui/EmptyPortfolio"
 
 function inferType(symbol: string, rawType?: string) {
   if (rawType) return rawType.toLowerCase()
@@ -99,7 +101,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let active = true
-    fetch(`http://localhost:5001/api/snaptrade/history?days=${historyDays}`)
+    fetch(`${API_BASE_URL}/api/snaptrade/history?days=${historyDays}`)
       .then(async (response) => {
         const payload = await response.json() as { success?: boolean; points?: Array<{ time: number; value: number }> }
         if (active && response.ok && payload.success && payload.points) setSnapTradeHistory(payload.points)
@@ -107,7 +109,7 @@ export default function DashboardPage() {
       .catch(() => {})
     return () => { active = false }
   }, [historyDays])
-  const { holdings: sharedHoldings } = useHoldings()
+  const { holdings: sharedHoldings, ready: holdingsReady } = useHoldings()
   const holdings = useMemo(() => {
     if (!snapTradePortfolio?.holdings.length) return sharedHoldings
     return snapTradePortfolio.holdings.map((holding) => ({
@@ -282,6 +284,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {holdingsReady && holdings.length === 0 ? (
+        <EmptyPortfolio feature="portfolio overview" />
+      ) : (
+      <>
       {/* Key numbers */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile icon="layers" label="Total value">
@@ -487,6 +493,8 @@ export default function DashboardPage() {
           )}
         </Card>
       </div>
+      </>
+      )}
     </PageShell>
   )
 }

@@ -1,14 +1,15 @@
 
 import PageShell from "../../../components/layout/PageShell"
 import { useNavigate } from "react-router-dom"
-import { useState } from "react"
+import { useMemo, useState } from "react"
+import EmptyPortfolio from "../../../components/ui/EmptyPortfolio"
 import { useHoldings } from "../hooks/useHoldings"
 import AssetCard from "../components/AssetCard"
 import { useLivePrices } from "../hooks/useLivePrice"
 
 export default function PortfolioPage() {
   const navigate = useNavigate()
-  const { holdings } = useHoldings()
+  const { holdings, ready } = useHoldings()
   const prices = useLivePrices(holdings.map(h => h.symbol))
   const [query, setQuery] = useState("")
   const [platformFilter, setPlatformFilter] = useState("All Platforms")
@@ -25,6 +26,42 @@ export default function PortfolioPage() {
 
   function getTypeFor(h: any) {
     return (h.type ?? inferType(h.symbol)).toString()
+  }
+
+  // Platforms the user actually holds assets on
+  const platforms = useMemo(
+    () => [...new Set(holdings.map(h => h.platform).filter((p): p is string => Boolean(p)))].sort(),
+    [holdings]
+  )
+
+  const visible = holdings
+    .filter(h => h.symbol.toLowerCase().includes(query.toLowerCase()) || h.name.toLowerCase().includes(query.toLowerCase()))
+    .filter(h => {
+      if (platformFilter === "All Platforms") return true
+      return (h.platform ?? "").toLowerCase() === platformFilter.toLowerCase()
+    })
+    .filter(h => {
+      if (typeFilter === "All Types") return true
+      // normalize/compare inferred type
+      return getTypeFor(h).toLowerCase() === typeFilter.toLowerCase()
+    })
+    .filter(h => {
+      if (riskFilter === "All Risk Levels") return true
+      const current = h.source === "live" ? (prices[h.symbol] ?? h.price) : prices[h.symbol]
+      if (current === undefined) return false
+      const pct = h.entry > 0 ? ((current - h.entry) / h.entry) * 100 : 0
+      if (riskFilter === "High") return pct <= 0
+      if (riskFilter === "Medium") return pct > 0 && pct <= 30
+      if (riskFilter === "Low") return pct > 30
+      return true
+    })
+
+  if (ready && holdings.length === 0) {
+    return (
+      <PageShell title="Assets">
+        <EmptyPortfolio feature="assets" />
+      </PageShell>
+    )
   }
 
   return (
@@ -59,10 +96,7 @@ export default function PortfolioPage() {
           />
           <select className="rounded-2xl border border-zinc-200 bg-white p-3 text-zinc-900 dark:border-zinc-800/50 dark:bg-zinc-900/60 dark:text-zinc-100" value={platformFilter} onChange={e => setPlatformFilter(e.target.value)}>
             <option>All Platforms</option>
-            <option>Wealthsimple</option>
-            <option>Robinhood</option>
-            <option>Coinbase</option>
-            <option>Fidelity</option>
+            {platforms.map(p => <option key={p}>{p}</option>)}
           </select>
           <select className="rounded-2xl border border-zinc-200 bg-white p-3 text-zinc-900 dark:border-zinc-800/50 dark:bg-zinc-900/60 dark:text-zinc-100" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
             <option>All Types</option>
@@ -79,27 +113,12 @@ export default function PortfolioPage() {
         </div>
 
         <div className="space-y-3">
-          {holdings
-            .filter(h => h.symbol.toLowerCase().includes(query.toLowerCase()) || h.name.toLowerCase().includes(query.toLowerCase()))
-            .filter(h => {
-              if (platformFilter === "All Platforms") return true
-              return (h.platform ?? "").toLowerCase() === platformFilter.toLowerCase()
-            })
-            .filter(h => {
-              if (typeFilter === "All Types") return true
-              // normalize/compare inferred type
-              return getTypeFor(h).toLowerCase() === typeFilter.toLowerCase()
-            })
-            .filter(h => {
-              if (riskFilter === "All Risk Levels") return true
-              const current = h.source === "live" ? (prices[h.symbol] ?? h.price) : prices[h.symbol]
-              if (current === undefined) return false
-              const pct = h.entry > 0 ? ((current - h.entry) / h.entry) * 100 : 0
-              if (riskFilter === "High") return pct <= 0
-              if (riskFilter === "Medium") return pct > 0 && pct <= 30
-              if (riskFilter === "Low") return pct > 30
-              return true
-            })
+          {visible.length === 0 && (
+            <p className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              {holdings.length === 0 ? "Loading your holdings…" : "No holdings match these filters."}
+            </p>
+          )}
+          {visible
             .map((h, i) => (
               <div key={h.id} style={{ animation: `fadeUp 220ms cubic-bezier(.2,.9,.2,1) ${i * 28}ms both` }}>
                 <AssetCard holding={h} currentPrice={prices[h.symbol] ?? h.price ?? null} />

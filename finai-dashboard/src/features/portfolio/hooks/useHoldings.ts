@@ -20,21 +20,37 @@ export type Holding = {
 
 const STORAGE_KEY = "finai_holdings_v1"
 
-const SAMPLE: Holding[] = [
-  { id: "1", symbol: "AAPL", name: "Apple Inc.", quantity: 50, entry: 150.25, platform: "Wealthsimple", type: "Stock", account: "TFSA" },
-  { id: "2", symbol: "TSLA", name: "Tesla Inc.", quantity: 25, entry: 245.8, platform: "Robinhood", type: "Stock", account: "PERSONAL" },
-  { id: "3", symbol: "BTC", name: "Bitcoin", quantity: 0.5, entry: 42000, platform: "Coinbase", type: "Crypto", account: "PERSONAL" },
-  { id: "4", symbol: "ETH", name: "Ethereum", quantity: 5, entry: 2200, platform: "Coinbase", type: "Crypto", account: "PERSONAL" },
-  { id: "5", symbol: "SPY", name: "SPDR S&P 500 ETF", quantity: 100, entry: 425, platform: "Fidelity", type: "ETF", account: "RRSP" },
-  { id: "6", symbol: "MSFT", name: "Microsoft Corporation", quantity: 30, entry: 320, platform: "Wealthsimple", type: "Stock", account: "RRSP" },
-  { id: "7", symbol: "NVDA", name: "NVIDIA Corporation", quantity: 15, entry: 450, platform: "Robinhood", type: "Stock", account: "FHSA" },
+/**
+ * Positions that earlier versions pre-filled as sample data. Saved copies that still match
+ * exactly are dropped so only holdings the user entered (or a connected brokerage) show up.
+ */
+const LEGACY_SAMPLE: Pick<Holding, "id" | "symbol" | "quantity" | "entry">[] = [
+  { id: "1", symbol: "AAPL", quantity: 50, entry: 150.25 },
+  { id: "2", symbol: "TSLA", quantity: 25, entry: 245.8 },
+  { id: "3", symbol: "BTC", quantity: 0.5, entry: 42000 },
+  { id: "4", symbol: "ETH", quantity: 5, entry: 2200 },
+  { id: "5", symbol: "SPY", quantity: 100, entry: 425 },
+  { id: "6", symbol: "MSFT", quantity: 30, entry: 320 },
+  { id: "7", symbol: "NVDA", quantity: 15, entry: 450 },
 ]
 
-/** Holdings saved before accounts existed: keep the sample's account, otherwise treat as personal. */
+export function isLegacySample(h: Holding): boolean {
+  return LEGACY_SAMPLE.some(
+    (s) => s.id === h.id && s.symbol === h.symbol.toUpperCase() && s.quantity === h.quantity && s.entry === h.entry
+  )
+}
+
+function isValidHolding(h: unknown): h is Holding {
+  if (!h || typeof h !== "object") return false
+  const x = h as Holding
+  return typeof x.symbol === "string" && x.symbol.trim() !== ""
+    && Number.isFinite(x.quantity) && x.quantity > 0
+    && Number.isFinite(x.entry) && x.entry >= 0
+}
+
+/** Holdings saved before accounts existed are treated as personal (taxable). */
 function withAccount(h: Holding): Holding {
-  if (h.account) return h
-  const sample = SAMPLE.find(s => s.id === h.id && s.symbol === h.symbol)
-  return { ...h, account: sample?.account ?? "PERSONAL" }
+  return h.account ? h : { ...h, account: "PERSONAL" }
 }
 
 function dedupe(arr: Holding[]) {
@@ -57,16 +73,56 @@ function dedupe(arr: Holding[]) {
 export function loadHoldings(): Holding[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return SAMPLE
-    return dedupe(JSON.parse(raw) as Holding[]).map(withAccount)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const saved = parsed.filter(isValidHolding).filter((h) => !isLegacySample(h))
+    return dedupe(saved).map(withAccount)
   } catch {
-    return SAMPLE
+    return []
   }
 }
 
 // One shared copy for the whole app, so a change on any page shows up everywhere
 let current: Holding[] | null = null
 const listeners = new Set<() => void>()
+// Whether the connected-brokerage check has finished (holdings may still switch to live ones)
+let liveChecked = false
+let liveRequest: Promise<void> | null = null
+
+function loadLiveHoldings(): Promise<void> {
+  if (liveRequest) return liveRequest
+  liveRequest = fetchSnapTradePortfolio()
+    .then((provider) => {
+      const live = (provider?.holdings ?? [])
+        .filter((holding) => holding.quantity > 0 && holding.value > 0)
+        .map((holding): Holding => ({
+          id: holding.id,
+          symbol: holding.symbol,
+          name: holding.name,
+          quantity: holding.quantity,
+          entry: holding.price,
+          price: holding.price,
+          value: holding.value,
+          currency: holding.currency,
+          platform: holding.platform,
+          type: holding.kind,
+          account: holding.accountType,
+          source: "live",
+        }))
+      if (live.length > 0) current = live
+    })
+    .catch(() => {})
+    .finally(() => {
+      liveChecked = true
+      listeners.forEach((listener) => listener())
+    })
+  return liveRequest
+}
+
+function getLiveChecked() {
+  return liveChecked
+}
 
 function getSnapshot(): Holding[] {
   if (current === null) current = loadHoldings()
@@ -76,7 +132,8 @@ function getSnapshot(): Holding[] {
 function setHoldings(next: Holding[]) {
   current = next
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    // Brokerage positions are re-fetched each visit; only the user's own entries are stored
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next.filter((h) => h.source !== "live")))
   } catch {
     // ignore
   }
@@ -138,32 +195,10 @@ export function replaceHoldings(next: Holding[]) {
 
 export function useHoldings() {
   const holdings = useSyncExternalStore(subscribe, getSnapshot)
+  // False until we know whether a connected brokerage supplies the holdings
+  const ready = useSyncExternalStore(subscribe, getLiveChecked)
   useEffect(() => {
-    let active = true
-    fetchSnapTradePortfolio().then((provider) => {
-      if (!active || !provider) return
-      const live = provider.holdings
-        .filter((holding) => holding.quantity > 0 && holding.value > 0)
-        .map((holding): Holding => ({
-          id: holding.id,
-          symbol: holding.symbol,
-          name: holding.name,
-          quantity: holding.quantity,
-          entry: holding.price,
-          price: holding.price,
-          value: holding.value,
-          currency: holding.currency,
-          platform: holding.platform,
-          type: holding.kind,
-          account: holding.accountType,
-          source: "live",
-        }))
-      if (live.length > 0) {
-        current = live
-        listeners.forEach((listener) => listener())
-      }
-    })
-    return () => { active = false }
+    loadLiveHoldings()
   }, [])
-  return { holdings, addHolding, updateHolding, removeHolding, replaceHoldings }
+  return { holdings, ready, addHolding, updateHolding, removeHolding, replaceHoldings }
 }

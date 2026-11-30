@@ -1,4 +1,4 @@
-// Purpose: Verify alert rule storage and the rules that decide when an alert fires, using a fake localStorage and offline fallback prices.
+// Purpose: Verify alert rule storage and the rules that decide when an alert fires, using a fake localStorage and a stubbed backend quote endpoint.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 type Service = typeof import("./userAlertsService")
@@ -13,10 +13,34 @@ function fakeLocalStorage() {
   }
 }
 
+// Test prices served by the stubbed /api/quote endpoint
+const QUOTES: Record<string, { price: number; changePercent: number; week52High: number; week52Low: number }> = {
+  AAPL: { price: 190.15, changePercent: 1.4, week52High: 204.2, week52Low: 162.8 },
+  MSFT: { price: 417.9, changePercent: -0.9, week52High: 430.6, week52Low: 311.4 },
+  TSLA: { price: 186.2, changePercent: -3.2, week52High: 278.9, week52Low: 138.8 },
+}
+
+function stubQuoteEndpoint() {
+  const fetchMock = vi.fn(async (url: string) => {
+    const symbol = new URL(url).searchParams.get("symbol") ?? ""
+    const quote = QUOTES[symbol]
+    return {
+      ok: Boolean(quote),
+      status: quote ? 200 : 404,
+      statusText: quote ? "OK" : "NOT FOUND",
+      json: async () => (quote ? { success: true, symbol, ...quote } : { success: false }),
+    }
+  })
+  vi.stubGlobal("fetch", fetchMock)
+  return fetchMock
+}
+
 let svc: Service
+let fetchMock: ReturnType<typeof stubQuoteEndpoint>
 
 beforeEach(async () => {
   vi.stubGlobal("window", { localStorage: fakeLocalStorage() })
+  fetchMock = stubQuoteEndpoint()
   vi.stubEnv("VITE_FINNHUB_API_KEY", "")
   vi.resetModules()
   svc = await import("./userAlertsService")
@@ -90,21 +114,26 @@ describe("alert rule storage", () => {
 })
 
 describe("market snapshots without an API key", () => {
-  it("uses built-in fallback prices for known symbols", async () => {
+  it("uses the real quote from the backend", async () => {
     const snapshot = await svc.getMarketSnapshot("aapl")
 
-    expect(snapshot).toMatchObject({ symbol: "AAPL", currentPrice: 190.15, source: "fallback" })
+    expect(snapshot).toMatchObject({ symbol: "AAPL", currentPrice: 190.15, week52High: 204.2, source: "backend" })
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/quote?symbol=AAPL")
   })
 
-  it("uses neutral defaults for unknown symbols", async () => {
-    const snapshot = await svc.getMarketSnapshot("ZZZZ")
+  it("returns null instead of inventing a price for an unknown symbol", async () => {
+    expect(await svc.getMarketSnapshot("ZZZZ")).toBeNull()
+  })
 
-    expect(snapshot).toMatchObject({ currentPrice: 100, dayChangePercent: 0, week52High: 120, week52Low: 80 })
+  it("returns null when the backend is offline", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline") }))
+
+    expect(await svc.getMarketSnapshot("AAPL")).toBeNull()
   })
 })
 
 describe("when an alert fires", () => {
-  // Fallback prices: AAPL 190.15 (+1.4%, high 204.2, low 162.8), TSLA 186.2 (-3.2%, high 278.9, low 138.8).
+  // Test prices: AAPL 190.15 (+1.4%, high 204.2, low 162.8), TSLA 186.2 (-3.2%, high 278.9, low 138.8).
   const fires = async (symbol: string, condition: Parameters<typeof make>[1], threshold: number) => {
     const result = await svc.evaluateAndTriggerAlerts([make(symbol, condition, threshold)])
     return result.newTriggeredCount === 1
@@ -150,6 +179,15 @@ describe("when an alert fires", () => {
 })
 
 describe("evaluateAndTriggerAlerts", () => {
+  it("never fires a rule for a symbol without a real price", async () => {
+    make("ZZZZ", "price_below", 1_000_000)
+
+    const result = await svc.evaluateAndTriggerAlerts()
+
+    expect(result.newTriggeredCount).toBe(0)
+    expect(result.unavailableSymbols).toEqual(["ZZZZ"])
+  })
+
   it("skips disabled rules", async () => {
     const rule = make("AAPL", "price_above", 100)
     svc.updateRuleEnabled(rule.id, false)

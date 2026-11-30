@@ -1,3 +1,5 @@
+import apiClient from "../../../services/apiClient"
+
 export type AlertConditionType =
   | "price_above"
   | "price_below"
@@ -34,7 +36,7 @@ export interface MarketSnapshot {
   dayChangePercent: number
   week52High: number | null
   week52Low: number | null
-  source: "live" | "fallback"
+  source: "live" | "backend"
 }
 
 interface FinnhubQuote {
@@ -58,16 +60,6 @@ const EVALUATION_COOLDOWN_MS = 30 * 60 * 1000
 
 const FINNHUB_API_KEY = import.meta.env.VITE_FINNHUB_API_KEY
 const FINNHUB_BASE_URL = "https://finnhub.io/api/v1"
-
-const FALLBACK_QUOTES: Record<string, { price: number; changePct: number; week52High: number; week52Low: number }> = {
-  AAPL: { price: 190.15, changePct: 1.4, week52High: 204.2, week52Low: 162.8 },
-  MSFT: { price: 417.9, changePct: -0.9, week52High: 430.6, week52Low: 311.4 },
-  GOOGL: { price: 174.4, changePct: 2.1, week52High: 181.6, week52Low: 129.2 },
-  TSLA: { price: 186.2, changePct: -3.2, week52High: 278.9, week52Low: 138.8 },
-  NVDA: { price: 918.55, changePct: 4.5, week52High: 974.0, week52Low: 604.1 },
-  META: { price: 512.8, changePct: 1.9, week52High: 544.2, week52Low: 337.1 },
-  GLD: { price: 221.45, changePct: 0.7, week52High: 229.1, week52Low: 175.3 },
-}
 
 function hasStorage() {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined"
@@ -136,22 +128,30 @@ async function fetchSnapshotFromApi(symbol: string): Promise<MarketSnapshot> {
   }
 }
 
-function getFallbackSnapshot(symbol: string): MarketSnapshot {
-  const normalized = normalizeSymbol(symbol)
-  const fallback = FALLBACK_QUOTES[normalized] ?? {
-    price: 100,
-    changePct: 0,
-    week52High: 120,
-    week52Low: 80,
-  }
+type BackendQuote = {
+  success: boolean
+  price?: number
+  changePercent?: number | null
+  week52High?: number | null
+  week52Low?: number | null
+}
 
-  return {
-    symbol: normalized,
-    currentPrice: fallback.price,
-    dayChangePercent: fallback.changePct,
-    week52High: fallback.week52High,
-    week52Low: fallback.week52Low,
-    source: "fallback",
+/** Real quote from our backend (Yahoo Finance) when there is no Finnhub key or Finnhub fails. */
+async function fetchSnapshotFromBackend(symbol: string): Promise<MarketSnapshot | null> {
+  try {
+    const res = await apiClient.get<BackendQuote>(`/api/quote?symbol=${encodeURIComponent(symbol)}`)
+    const q = res.data
+    if (!q.success || typeof q.price !== "number" || !Number.isFinite(q.price)) return null
+    return {
+      symbol,
+      currentPrice: q.price,
+      dayChangePercent: Number.isFinite(q.changePercent) ? (q.changePercent as number) : 0,
+      week52High: Number.isFinite(q.week52High) ? (q.week52High as number) : null,
+      week52Low: Number.isFinite(q.week52Low) ? (q.week52Low as number) : null,
+      source: "backend",
+    }
+  } catch {
+    return null
   }
 }
 
@@ -322,18 +322,20 @@ export function clearTriggeredAlerts() {
   writeStorage(TRIGGERED_STORAGE_KEY, [])
 }
 
-export async function getMarketSnapshot(symbol: string): Promise<MarketSnapshot> {
+/** Latest market data for a symbol, or null when no source has a real price for it. */
+export async function getMarketSnapshot(symbol: string): Promise<MarketSnapshot | null> {
   const normalized = normalizeSymbol(symbol)
 
-  if (!FINNHUB_API_KEY) {
-    return getFallbackSnapshot(normalized)
+  if (FINNHUB_API_KEY) {
+    try {
+      const snapshot = await fetchSnapshotFromApi(normalized)
+      // Finnhub answers unknown symbols with a price of 0
+      if (snapshot.currentPrice > 0) return snapshot
+    } catch {
+      // fall through to the backend
+    }
   }
-
-  try {
-    return await fetchSnapshotFromApi(normalized)
-  } catch {
-    return getFallbackSnapshot(normalized)
-  }
+  return fetchSnapshotFromBackend(normalized)
 }
 
 export async function evaluateAndTriggerAlerts(rules: AlertRule[] = getAlertRules()) {
@@ -344,16 +346,22 @@ export async function evaluateAndTriggerAlerts(rules: AlertRule[] = getAlertRule
   const existingTriggered = getTriggeredAlerts()
   const newTriggered: TriggeredAlert[] = []
 
+  const unavailable = new Set<string>()
+
   for (const rule of enabledRules) {
-    if (!snapshotsBySymbol[rule.symbol]) {
-      snapshotsBySymbol[rule.symbol] = await getMarketSnapshot(rule.symbol)
+    if (!snapshotsBySymbol[rule.symbol] && !unavailable.has(rule.symbol)) {
+      const snapshot = await getMarketSnapshot(rule.symbol)
+      if (snapshot) snapshotsBySymbol[rule.symbol] = snapshot
+      else unavailable.add(rule.symbol)
     }
 
-    if (shouldSkipRuleByCooldown(rule, nowMs)) {
+    // No real price: never fire an alert on made-up data
+    const snapshot = snapshotsBySymbol[rule.symbol]
+    if (!snapshot || shouldSkipRuleByCooldown(rule, nowMs)) {
       continue
     }
 
-    const evaluation = evaluateRule(rule, snapshotsBySymbol[rule.symbol])
+    const evaluation = evaluateRule(rule, snapshot)
     if (!evaluation.triggered) {
       continue
     }
@@ -398,6 +406,7 @@ export async function evaluateAndTriggerAlerts(rules: AlertRule[] = getAlertRule
     rules: updatedRules,
     triggeredAlerts: getTriggeredAlerts(),
     snapshotsBySymbol,
+    unavailableSymbols: [...unavailable],
     newTriggeredCount: newTriggered.length,
   }
 }

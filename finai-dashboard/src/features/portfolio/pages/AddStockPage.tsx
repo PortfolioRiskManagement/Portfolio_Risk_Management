@@ -78,9 +78,10 @@ export default function AddStockPage() {
   return (
     <PageShell title="Add Stock">
       <form onSubmit={submit} className="mx-auto max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <label className="mb-2 block text-zinc-700 dark:text-zinc-200">Stock</label>
+        <label htmlFor="add-stock-symbol" className="mb-2 block text-zinc-700 dark:text-zinc-200">Stock</label>
         <div className="relative">
           <input
+            id="add-stock-symbol"
             className={fieldClass}
             value={query}
             onChange={e => { setQuery(e.target.value); setSelected(null) }}
@@ -105,10 +106,11 @@ export default function AddStockPage() {
           )}
         </div>
 
-        <label className="mb-2 block text-zinc-700 dark:text-zinc-200">
+        <label htmlFor="add-stock-entry" className="mb-2 block text-zinc-700 dark:text-zinc-200">
           Entry Price <span className="text-sm text-zinc-500 dark:text-zinc-400">(the price you bought it at)</span>
         </label>
         <input
+          id="add-stock-entry"
           className={fieldClass}
           type="number"
           min="0"
@@ -118,13 +120,13 @@ export default function AddStockPage() {
           placeholder={livePrice !== null ? `Current price: ${formatCurrency(livePrice)}` : "e.g. 150.00"}
         />
 
-        <label className="mb-2 block text-zinc-700 dark:text-zinc-200">Account</label>
-        <select className={fieldClass} value={account} onChange={e => setAccount(e.target.value as AccountType)}>
+        <label htmlFor="add-stock-account" className="mb-2 block text-zinc-700 dark:text-zinc-200">Account</label>
+        <select id="add-stock-account" className={fieldClass} value={account} onChange={e => setAccount(e.target.value as AccountType)}>
           {ACCOUNT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
 
-        <label className="mb-2 block text-zinc-700 dark:text-zinc-200">Platform</label>
-        <select className={fieldClass} value={platform} onChange={e => setPlatform(e.target.value)}>
+        <label htmlFor="add-stock-platform" className="mb-2 block text-zinc-700 dark:text-zinc-200">Platform</label>
+        <select id="add-stock-platform" className={fieldClass} value={platform} onChange={e => setPlatform(e.target.value)}>
           <option>Manual</option>
           <option>Wealthsimple</option>
           <option>Robinhood</option>
@@ -132,8 +134,8 @@ export default function AddStockPage() {
           <option>Fidelity</option>
         </select>
 
-        <label className="mb-2 block text-zinc-700 dark:text-zinc-200">Quantity</label>
-        <input className={fieldClass} type="number" min="0" step="any" value={qty} onChange={e => setQty(Number(e.target.value))} />
+        <label htmlFor="add-stock-quantity" className="mb-2 block text-zinc-700 dark:text-zinc-200">Quantity</label>
+        <input id="add-stock-quantity" className={fieldClass} type="number" min="0" step="any" value={qty} onChange={e => setQty(Number(e.target.value))} />
 
         {Number(entry) > 0 && qty > 0 && (
           <div className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">

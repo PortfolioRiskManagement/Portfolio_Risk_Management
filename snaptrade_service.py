@@ -95,7 +95,7 @@ def get_account_value_cad() -> dict[str, Any]:
                 usd_accounts += 1
             else:
                 unknown_accounts += 1
-        except (TypeError, ValueError):
+        except (SnapTradeUnavailable, KeyError, TypeError, ValueError):
             unknown_accounts += 1
 
     return {

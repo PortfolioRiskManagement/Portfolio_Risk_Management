@@ -224,14 +224,16 @@ export default function AdvisorPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
-              Risk comfort
-              <div className="mt-1 flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-white/[0.08] dark:bg-zinc-900">
+            {/* A group, not a <label>: a label hands its text to the first button and makes clicks on the caption select it */}
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
+              <span id="risk-comfort-label">Risk comfort</span>
+              <div role="group" aria-labelledby="risk-comfort-label" className="mt-1 flex rounded-xl border border-zinc-200 bg-white p-1 dark:border-white/[0.08] dark:bg-zinc-900">
                 {RISK_OPTIONS.map((o) => (
                   <button
                     key={o.value}
                     type="button"
                     title={o.hint}
+                    aria-pressed={settings.riskTolerance === o.value}
                     onClick={() => setSettings((s) => ({ ...s, riskTolerance: o.value }))}
                     className={`rounded-lg px-3 py-1.5 text-sm font-semibold normal-case tracking-normal transition-colors ${
                       settings.riskTolerance === o.value
@@ -243,7 +245,7 @@ export default function AdvisorPage() {
                   </button>
                 ))}
               </div>
-            </label>
+            </div>
             <label className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">
               History
               <select

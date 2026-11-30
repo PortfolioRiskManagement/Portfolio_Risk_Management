@@ -18,7 +18,11 @@ MAX_ANALYZE_HOLDINGS = 100
 
 # Enable CORS with explicit configuration
 CORS(app, 
-     origins=["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://127.0.0.1:3000"],
+     origins=[
+         "http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://127.0.0.1:3000",
+         # Expo web (the mobile app running in a browser during development)
+         "http://localhost:8081", "http://127.0.0.1:8081", "http://localhost:19006", "http://127.0.0.1:19006",
+     ],
      allow_headers=["Content-Type"],
      methods=["GET", "POST", "OPTIONS"],
      supports_credentials=True)

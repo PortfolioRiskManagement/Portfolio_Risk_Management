@@ -6,6 +6,7 @@ type Props = {
   width?: number
   height?: number
   color?: string
+  /** @deprecated No longer has any effect; kept so existing callers still compile. */
   showLast?: boolean
   highlightIndex?: number
   onHover?: (i: number | null) => void
@@ -48,14 +49,13 @@ function pathFromData(data: number[], w: number, h: number) {
   return points.join(' ')
 }
 
-export default function Sparkline({ data, width = 820, height = 140, color = '#10b981', showLast = true, highlightIndex, onHover, times, showAxis = false }: Props) {
+export default function Sparkline({ data, width = 820, height = 140, color = '#10b981', highlightIndex, onHover, times, showAxis = false }: Props) {
   // hover state within the component - must be defined before early return
   const [hoverIdx, setHoverIdx] = React.useState<number | null>(null)
   
   if (!data || data.length === 0) return <div />
   const d = pathFromData(data, width, height)
   const points = d.split(' ')
-  const lastPoint = points[points.length - 1]
   const highlightedPoint = typeof highlightIndex === 'number' && points[highlightIndex] ? points[highlightIndex] : null
   // compute badge position (use times if provided for better accuracy)
   let badgeStyle: any = { display: 'none' }
@@ -117,7 +117,6 @@ export default function Sparkline({ data, width = 820, height = 140, color = '#1
           })}
         </div>
       )}
-      {showLast && lastPoint ? (<g />) : null}
       {highlightedPoint ? (
         (() => {
           const price = data[highlightIndex as number]

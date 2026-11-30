@@ -21,6 +21,7 @@ import {
   analyzePortfolio,
   buildInsights,
   buildPositions,
+  hasPartialHistoryCoverage,
   toRiskLevel,
 } from "../services/advisorService"
 import type { AnalysisPosition, PortfolioReport, RiskLevel } from "../types"
@@ -197,6 +198,10 @@ export default function AdvisorPage() {
 
   const report = main.report
   const insights = useMemo(() => (report ? buildInsights(report) : []), [report])
+  const selectedLookbackLabel = LOOKBACK_OPTIONS.find((o) => o.days === settings.lookbackDays)?.label ?? "the selected period"
+  const partialHistory =
+    main.state.status === "done" &&
+    hasPartialHistoryCoverage(main.state.report.data_quality, settings.lookbackDays)
   const preparing = !ready || quotes === null
   const analyzing = main.state.status === "loading" || (preparing && (holdings.length > 0 || !ready))
   const nothingToAnalyze = ready && quotes !== null && holdings.length > 0 && positions.length === 0
@@ -287,6 +292,14 @@ export default function AdvisorPage() {
           </div>
         )}
 
+        {report && partialHistory && (
+          <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
+            The {selectedLookbackLabel} selection is only partly covered: shared price history spans{" "}
+            <strong>{report.data_quality.start_date}</strong> to <strong>{report.data_quality.end_date}</strong>{" "}
+            ({report.data_quality.observations} trading days). Results use this shorter sample.
+          </div>
+        )}
+
         {report && (report.data_quality.excluded.length > 0 || unpriced.length > 0) && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
             {report.data_quality.excluded.length > 0 && (
@@ -358,7 +371,7 @@ export default function AdvisorPage() {
                   <StatTile
                     label="Annual return"
                     value={pct(report.annual_return)}
-                    hint={`Over ${LOOKBACK_OPTIONS.find((o) => o.days === settings.lookbackDays)?.label ?? "the period"}`}
+                    hint={`Annualized · ${selectedLookbackLabel} selected`}
                     tone={(report.annual_return ?? 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}
                   />
                   <StatTile label="Worst drop" value={pct(report.max_drawdown)} hint="Peak to trough" tone="text-rose-600 dark:text-rose-400" />

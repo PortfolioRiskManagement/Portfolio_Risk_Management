@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Account } from '../types/portfolio.types'
-import { formatCurrency, formatPercent } from '../../../utils/formatCurrency'
+import { formatCurrency } from '../../../utils/formatCurrency'
 import Card from '../../../components/ui/Card'
 import Icon, { type IconName } from '../../../components/ui/Icon'
 
@@ -34,7 +34,6 @@ export default function AccountCard({ account, holdings = [] }: Props) {
   const hasContributionLimit = REGISTERED_ACCOUNT_TYPES.includes(account.type) && !account.roomUnknown
   const isOver = account.contributionRoom < 0
   const contributionPercent = hasContributionLimit && account.contributionLimit > 0 ? (account.contributionUsed / account.contributionLimit) * 100 : 0
-  const isUp = account.gain >= 0
 
   return (
     <Card className="flex h-full flex-col transition-shadow duration-300 hover:shadow-lg hover:shadow-indigo-500/5">
@@ -55,17 +54,7 @@ export default function AccountCard({ account, holdings = [] }: Props) {
       {/* Balance */}
       <div className="mb-5">
         <div className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">Balance</div>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-3xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">{formatCurrency(account.balance)}</span>
-          <span
-            className={`rounded-md px-1.5 py-0.5 text-sm font-semibold tabular-nums ${
-              isUp ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
-            }`}
-          >
-            {isUp ? '+' : ''}
-            {formatCurrency(account.gain)} ({formatPercent(account.gainPercent)})
-          </span>
-        </div>
+        <span className="text-3xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">{formatCurrency(account.balance)}</span>
       </div>
 
       {/* Contribution room */}

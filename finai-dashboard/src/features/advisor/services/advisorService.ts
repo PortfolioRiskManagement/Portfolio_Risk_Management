@@ -17,6 +17,24 @@ export const RISK_OPTIONS: { value: RiskLevel; label: string; hint: string }[] =
   { value: "high", label: "Aggressive", hint: "Over 15% yearly volatility" },
 ]
 
+const DAY_MS = 24 * 60 * 60 * 1000
+const HISTORY_GAP_TOLERANCE_DAYS = 14
+
+export function hasPartialHistoryCoverage(
+  dataQuality: Pick<PortfolioReport["data_quality"], "start_date" | "end_date">,
+  lookbackDays: number
+): boolean {
+  const { start_date, end_date } = dataQuality
+  if (!start_date || !end_date || !Number.isFinite(lookbackDays) || lookbackDays <= 0) return false
+
+  const start = Date.parse(`${start_date}T00:00:00Z`)
+  const end = Date.parse(`${end_date}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return false
+
+  const availableDays = Math.floor((end - start) / DAY_MS) + 1
+  return lookbackDays - availableDays > HISTORY_GAP_TOLERANCE_DAYS
+}
+
 const REQUEST_TIMEOUT_MS = 60_000
 
 /** The investor profile says conservative/moderate/aggressive; the analyzer says low/medium/high. */

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Holding } from "../../portfolio/hooks/useHoldings"
 import type { PortfolioReport } from "../types"
-import { AnalysisError, analyzePortfolio, buildInsights, buildPositions, toRiskLevel, toWeights } from "./advisorService"
+import { AnalysisError, analyzePortfolio, buildInsights, buildPositions, hasPartialHistoryCoverage, toRiskLevel, toWeights } from "./advisorService"
 
 const holding = (over: Partial<Holding>): Holding => ({ id: "x", symbol: "AAA", name: "A", quantity: 10, entry: 10, ...over })
 
@@ -72,6 +72,17 @@ describe("toRiskLevel", () => {
     expect(toRiskLevel("moderate")).toBe("medium")
     expect(toRiskLevel("aggressive")).toBe("high")
     expect(toRiskLevel(undefined)).toBeUndefined()
+  })
+})
+
+describe("hasPartialHistoryCoverage", () => {
+  it("flags a long selection when the shared price history is much shorter", () => {
+    expect(hasPartialHistoryCoverage({ start_date: "2025-10-16", end_date: "2026-11-30" }, 1825)).toBe(true)
+  })
+
+  it("does not flag history that covers the selected period or missing dates", () => {
+    expect(hasPartialHistoryCoverage({ start_date: "2025-12-02", end_date: "2026-11-30" }, 365)).toBe(false)
+    expect(hasPartialHistoryCoverage({ start_date: null, end_date: "2026-11-30" }, 1825)).toBe(false)
   })
 })
 
